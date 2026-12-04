@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Road Structure Inventory System</title>
+<style>
+:root{--navy:#17324d;--blue:#245b83;--bg:#f3f6f9;--line:#dce4eb;--text:#243447;--muted:#657789;--white:#fff;--red:#b42318;--green:#18794e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:14px/1.45 "Segoe UI",Arial,sans-serif;color:var(--text)}
+header{background:var(--navy);color:#fff;padding:18px 24px;display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap}
+header h1{font-size:21px;margin:0}header p{margin:4px 0 0;color:#d5e2ec;font-size:12px}
+.wrap{max-width:1500px;margin:auto;padding:20px}
+.toolbar{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:16px}
+button,.btn{border:0;border-radius:7px;padding:9px 13px;font-weight:600;cursor:pointer;font-size:13px}
+.primary{background:var(--blue);color:white}.secondary{background:#e7eef4;color:var(--navy)}.danger{background:#fce8e6;color:var(--red)}.success{background:#e4f3eb;color:var(--green)}
+button:hover{filter:brightness(.96)}
+.cards{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:12px;margin-bottom:18px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px}.card .label{color:var(--muted);font-size:12px}.card .value{font-size:25px;font-weight:700;margin-top:3px;color:var(--navy)}
+.panel{background:#fff;border:1px solid var(--line);border-radius:10px;margin-bottom:17px;overflow:hidden}
+.panel-head{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.panel-head h2{font-size:16px;margin:0;color:var(--navy)}
+.form-grid{padding:16px;display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:13px}
+.field{display:flex;flex-direction:column;gap:5px}.field.wide{grid-column:span 2}.field label{font-size:12px;font-weight:650;color:#45596c}
+input,select,textarea{width:100%;padding:9px 10px;border:1px solid #cbd6df;border-radius:6px;background:white;color:var(--text);font:inherit}
+textarea{min-height:68px;resize:vertical}input:focus,select:focus,textarea:focus{outline:2px solid #b9d4e8;border-color:var(--blue)}
+.form-actions{padding:0 16px 16px;display:flex;gap:8px;flex-wrap:wrap}
+.hint{font-size:11px;color:var(--muted);margin-top:2px}
+.filters{padding:13px 16px;display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:9px}
+.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:1120px}th,td{padding:10px 11px;border-bottom:1px solid #e8edf1;text-align:left;vertical-align:middle}th{background:#f5f8fa;color:#42576a;font-size:11px;text-transform:uppercase;letter-spacing:.03em;position:sticky;top:0}td{font-size:12px}tbody tr:hover{background:#f8fbfd}
+.tag{display:inline-block;padding:3px 7px;border-radius:20px;background:#eaf1f7;color:#244e70;font-size:11px;font-weight:650}
+.thumb{width:48px;height:38px;object-fit:cover;border-radius:4px;margin:2px;cursor:pointer;border:1px solid #d6e0e8}
+.actions{display:flex;gap:5px}.actions button{padding:6px 8px;font-size:11px}
+.empty{text-align:center;padding:28px;color:var(--muted)}
+footer{color:var(--muted);font-size:11px;text-align:center;padding:10px}
+#photoPreview{display:flex;gap:8px;flex-wrap:wrap}.preview-item{position:relative}.preview-item img{width:76px;height:62px;object-fit:cover;border-radius:5px;border:1px solid var(--line)}.preview-item button{position:absolute;top:-6px;right:-6px;padding:2px 6px;border-radius:50%;background:#b42318;color:#fff}
+
+/* ---------- Drag & drop photo zone ---------- */
+.drop-zone{border:2px dashed #c3d1dc;border-radius:8px;background:#f7fafc;padding:16px 14px;text-align:center;cursor:pointer;color:var(--muted);user-select:none;transition:background .15s,border-color .15s,box-shadow .15s}
+.drop-zone:hover{border-color:var(--blue);background:#eef6fb}
+.drop-zone:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px #cfe4f3}
+.drop-zone.dragover{border-color:var(--blue);background:#e0eff9;box-shadow:inset 0 0 0 2px #cfe4f3}
+.drop-zone .dz-icon{font-size:22px;line-height:1;margin-bottom:4px}
+.drop-zone strong{display:block;color:var(--navy);font-size:13px}
+.drop-zone .dz-sub{font-size:11px;margin-top:2px}
+
+.modal{display:none;position:fixed;inset:0;background:#102030aa;z-index:20;align-items:center;justify-content:center;padding:18px}.modal.open{display:flex}.modal-box{background:#fff;border-radius:10px;max-width:900px;width:100%;max-height:90vh;overflow:auto;padding:18px}.modal-box img{max-width:100%;max-height:65vh;object-fit:contain}.modal-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+@media(max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}.form-grid{grid-template-columns:repeat(2,1fr)}.filters{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.wrap{padding:10px}.form-grid{grid-template-columns:1fr}.field.wide{grid-column:span 1}.cards{grid-template-columns:1fr 1fr}.filters{grid-template-columns:1fr}}
+@media print{body{background:#fff}.no-print,header .no-print{display:none!important}.wrap{max-width:none;padding:0}.panel{border:0}.panel-head{border-bottom:1px solid #888}.table-wrap{overflow:visible}table{min-width:0;font-size:9px}th,td{padding:5px}.cards{grid-template-columns:repeat(5,1fr)}}
+</style>
+</head>
+<body>
+<header>
+ <div><h1>Road Structure Inventory System</h1><p>Offline project inventory · Chainage-based structure register</p></div>
+ <div class="no-print"><button class="secondary" onclick="exportExcel()">Export Excel</button> <button class="secondary" onclick="printReport()">Print / Save PDF</button></div>
+</header>
+<div class="wrap">
+ <div class="toolbar no-print">
+  <button class="primary" onclick="newRecord()">+ Add Structure</button>
+  <button class="secondary" onclick="exportBackup()">Backup Data</button>
+  <button class="secondary" onclick="document.getElementById('restoreFile').click()">Restore Backup</button>
+  <input id="restoreFile" type="file" accept=".json,application/json" hidden onchange="restoreBackup(event)">
+  <button class="danger" onclick="clearAll()">Clear All Records</button>
+ </div>
+ <section class="cards">
+  <div class="card"><div class="label">Total Structures</div><div class="value" id="totalCount">0</div></div>
+  <div class="card"><div class="label">Culverts</div><div class="value" id="culvertCount">0</div></div>
+  <div class="card"><div class="label">Retaining / Breast Walls</div><div class="value" id="wallCount">0</div></div>
+  <div class="card"><div class="label">Drainage Structures</div><div class="value" id="drainCount">0</div></div>
+  <div class="card"><div class="label">With Photographs</div><div class="value" id="photoCount">0</div></div>
+ </section>
+
+ <section class="panel no-print" id="entryPanel">
+  <div class="panel-head"><h2 id="formTitle">Add Structure</h2><span class="hint">End chainage is calculated automatically from Start CH + Length.</span></div>
+  <form id="structureForm">
+   <input type="hidden" id="recordId">
+   <div class="form-grid">
+    <div class="field"><label for="strNo">Structure No.</label><input id="strNo" placeholder="Auto-generated (STR-001)"></div>
+    <div class="field"><label for="type">Structure Type *</label><select id="type" required>
+     <option value="">Select type</option><option>RCC Slab Culvert</option><option>RCC Box Culvert</option><option>Pipe Culvert</option><option>Hume Pipe</option><option>Causeway</option><option>Retaining Wall</option><option>Breast Wall</option><option>Gabion Wall</option><option>RRM Wall</option><option>RCC Drain</option><option>Slab Drain</option><option>Bridge</option><option>Others</option>
+    </select></div>
+    <div class="field"><label for="side">Side *</label><select id="side" required><option value="">Select side</option><option>Left</option><option>Right</option><option>Both</option><option>Centre</option><option>Not Applicable</option></select><div class="hint">Left/right are viewed in the direction of increasing chainage.</div></div>
+    <div class="field"><label for="startCh">Start CH *</label><input id="startCh" placeholder="e.g. 2+450" required></div>
+    <div class="field"><label for="length">Length (m) *</label><input id="length" type="number" min="0" step="0.01" placeholder="e.g. 12.00" required></div>
+    <div class="field"><label for="endCh">End CH (auto)</label><input id="endCh" readonly placeholder="Calculated automatically"></div>
+    <div class="field"><label for="height">Approx. Height (m)</label><input id="height" type="number" min="0" step="0.01" placeholder="e.g. 2.50"></div>
+    <div class="field wide"><label for="remarks">Remarks</label><textarea id="remarks" placeholder="Enter site observations, condition, dimensions or other notes"></textarea></div>
+    <div class="field wide">
+     <label for="photos">Photographs</label>
+     <div class="drop-zone" id="dropZone" tabindex="0" role="button" aria-label="Add photographs by browsing or drag and drop">
+      <div class="dz-icon">⬆</div>
+      <strong>Drag &amp; drop photos here</strong>
+      <div class="dz-sub">or click to browse · multiple images allowed</div>
+      <input id="photos" type="file" accept="image/*" multiple hidden>
+     </div>
+     <div class="hint">Photos are stored locally in this browser on this device.</div>
+     <div id="photoPreview"></div>
+    </div>
+   </div>
+   <div class="form-actions"><button class="primary" type="submit">Save Structure</button><button class="secondary" type="button" onclick="resetForm()">Reset</button></div>
+  </form>
+ </section>
+
+ <section class="panel">
+  <div class="panel-head"><h2>Structure Inventory Register</h2><span class="hint" id="recordSummary">0 records</span></div>
+  <div class="filters no-print">
+   <input id="search" placeholder="Search structure no., remarks or chainage..." oninput="render()">
+   <select id="filterType" onchange="render()"><option value="">All Types</option></select>
+   <select id="filterSide" onchange="render()"><option value="">All Sides</option><option>Left</option><option>Right</option><option>Both</option><option>Centre</option><option>Not Applicable</option></select>
+   <input id="filterStart" placeholder="From CH (e.g. 0+000)" oninput="render()">
+   <button class="secondary" onclick="resetFilters()">Reset Filters</button>
+  </div>
+  <div class="table-wrap"><table>
+   <thead><tr><th>S.N.</th><th>Str. No.</th><th>Type</th><th>Side</th><th>Start CH</th><th>Length (m)</th><th>End CH</th><th>Approx. Height (m)</th><th>Remarks</th><th>Photos</th><th class="no-print">Actions</th></tr></thead>
+   <tbody id="tableBody"><tr><td colspan="11" class="empty">No structures entered yet.</td></tr></tbody>
+  </table></div>
+ </section>
+ <footer>Road Structure Inventory System · Data is saved in this browser's local database. Regularly export a backup JSON file.</footer>
+</div>
+<div class="modal" id="imageModal" onclick="closeImage()"><div class="modal-box" onclick="event.stopPropagation()"><div class="modal-head"><strong id="imageCaption">Photograph</strong><button class="secondary" onclick="closeImage()">Close</button></div><img id="largeImage" alt="Structure photograph"></div></div>
+<script>
+const DB_NAME='RoadStructureInventoryDB', STORE='structures';
+let db, records=[], pendingPhotos=[], editingPhotos=[];
+const $=id=>document.getElementById(id);
+function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,1);req.onupgradeneeded=()=>req.result.createObjectStore(STORE,{keyPath:'id'});req.onsuccess=()=>{db=req.result;resolve()};req.onerror=()=>reject(req.error)})}
+function allRecords(){return new Promise((resolve,reject)=>{const r=db.transaction(STORE).objectStore(STORE).getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}
+function saveRecord(row){return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put(row);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}
+function deleteRecord(id){return new Promise((resolve,reject)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}
+function chainageToM(v){if(!v)return NaN;let s=String(v).trim().replace(/,/g,'');if(/^\d+(\.\d+)?$/.test(s))return Number(s);let m=s.match(/^(\d+)\s*\+\s*(\d+(?:\.\d+)?)$/);return m?Number(m[1])*1000+Number(m[2]):NaN}
+function mToChainage(n){if(!Number.isFinite(n))return '';let km=Math.floor(n/1000), rem=n-km*1000;return km+'+'+rem.toFixed(2).padStart(6,'0')}
+function updateEnd(){const a=chainageToM($('startCh').value),l=Number($('length').value);$('endCh').value=Number.isFinite(a)&&$('length').value!==''&&Number.isFinite(l)?mToChainage(a+l):''}
+$('startCh').addEventListener('input',updateEnd);$('length').addEventListener('input',updateEnd);
+function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function makeId(){return 'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function nextNumber(){return 'STR-'+String(records.reduce((m,r)=>Math.max(m,Number((r.strNo||'').match(/(\d+)$/)?.[1]||0)),0)+1).padStart(3,'0')}
+function readFiles(files){return Promise.all([...files].map(f=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve({name:f.name,data:r.result});r.onerror=reject;r.readAsDataURL(f)})))}
+
+/* ---------------- Photo input: browse + drag & drop ---------------- */
+async function addPhotos(files){
+ const imgs=[...files].filter(f=>f.type && f.type.startsWith('image/'));
+ if(!imgs.length){alert('Please choose or drop image files only.');return}
+ try{pendingPhotos=pendingPhotos.concat(await readFiles(imgs));showPreviews()}
+ catch(err){alert('Could not read the selected photos.')}
+}
+$('photos').addEventListener('change',async e=>{const files=[...e.target.files];e.target.value='';await addPhotos(files)});
+const dropZone=$('dropZone');
+dropZone.addEventListener('click',e=>{if(e.target===$('photos'))return;$('photos').click()});
+dropZone.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('photos').click()}});
+['dragenter','dragover'].forEach(ev=>dropZone.addEventListener(ev,e=>{e.preventDefault();e.stopPropagation();dropZone.classList.add('dragover')}));
+['dragleave','dragend','dragcancel'].forEach(ev=>dropZone.addEventListener(ev,e=>{e.preventDefault();e.stopPropagation();dropZone.classList.remove('dragover')}));
+dropZone.addEventListener('drop',async e=>{
+ e.preventDefault();e.stopPropagation();dropZone.classList.remove('dragover');
+ const dt=e.dataTransfer;
+ if(!dt||!dt.files||!dt.files.length){alert('No files detected. Please drop image files.');return}
+ await addPhotos(dt.files);
+});
+/* stop the browser from opening dropped images anywhere else on the page */
+['dragover','drop'].forEach(ev=>window.addEventListener(ev,e=>{if(!dropZone.contains(e.target))e.preventDefault()}));
+
+function showPreviews(){const list=[...editingPhotos,...pendingPhotos];$('photoPreview').innerHTML=list.map((p,i)=>`<div class="preview-item"><img src="${p.data}" alt=""><button type="button" title="Remove" onclick="removePhoto(${i})">×</button></div>`).join('')}
+function removePhoto(i){if(i<editingPhotos.length)editingPhotos.splice(i,1);else pendingPhotos.splice(i-editingPhotos.length,1);showPreviews()}
+function resetForm(){ $('structureForm').reset();$('recordId').value='';$('endCh').value='';pendingPhotos=[];editingPhotos=[];$('photoPreview').innerHTML='';$('dropZone').classList.remove('dragover');$('formTitle').textContent='Add Structure';}
+function newRecord(){resetForm();$('entryPanel').scrollIntoView({behavior:'smooth'});$('strNo').value=nextNumber()}
+async function refresh(){records=await allRecords();render();updateDashboard();updateTypeFilter()}
+function updateDashboard(){const types=records.map(r=>r.type.toLowerCase());$('totalCount').textContent=records.length;$('culvertCount').textContent=types.filter(t=>t.includes('culvert')||t.includes('hume')).length;$('wallCount').textContent=types.filter(t=>t.includes('wall')).length;$('drainCount').textContent=types.filter(t=>t.includes('drain')).length;$('photoCount').textContent=records.filter(r=>r.photos?.length).length}
+function updateTypeFilter(){const old=$('filterType').value;const types=[...new Set(records.map(r=>r.type))].sort();$('filterType').innerHTML='<option value="">All Types</option>'+types.map(t=>`<option>${escapeHtml(t)}</option>`).join('');$('filterType').value=old}
+
+function render(){
+ const q=$('search').value.toLowerCase(),typ=$('filterType').value,side=$('filterSide').value,from=chainageToM($('filterStart').value);
+ let arr=records.filter(r=>(!q||[r.strNo,r.type,r.side,r.startCh,r.endCh,r.remarks].join(' ').toLowerCase().includes(q))&&(!typ||r.type===typ)&&(!side||r.side===side)&&(!Number.isFinite(from)||chainageToM(r.startCh)>=from)).sort((a,b)=>chainageToM(a.startCh)-chainageToM(b.startCh));
+ $('recordSummary').textContent=`${arr.length} of ${records.length} records`;
+ $('tableBody').innerHTML=arr.length?arr.map((r,i)=>`<tr><td>${i+1}</td><td><strong>${escapeHtml(r.strNo)}</strong></td><td>${escapeHtml(r.type)}</td><td><span class="tag">${escapeHtml(r.side)}</span></td><td>${escapeHtml(r.startCh)}</td><td>${Number(r.length).toFixed(2)}</td><td>${escapeHtml(r.endCh)}</td><td>${r.height===''||r.height==null?'—':Number(r.height).toFixed(2)}</td><td>${escapeHtml(r.remarks)}</td><td>${(r.photos||[]).map((p,j)=>`<img class="thumb" src="${p.data}" title="${escapeHtml(p.name)}" onclick="openImage('${r.id}',${j})">`).join('')||'—'}</td><td class="no-print"><div class="actions"><button class="secondary" onclick="editRecord('${r.id}')">Edit</button><button class="danger" onclick="removeRecord('${r.id}')">Delete</button></div></td></tr>`).join(''):'<tr><td colspan="11" class="empty">No matching structures found.</td></tr>';
+}
+
+/* registered once (previously it was re-bound on every render) */
+$('structureForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const start=chainageToM($('startCh').value),len=Number($('length').value);
+ if(!Number.isFinite(start)){alert('Enter Start CH in a valid format, e.g. 2+450.');return}
+ if(!Number.isFinite(len)||len<0){alert('Enter a valid length.');return}
+ let id=$('recordId').value||makeId();
+ let old=records.find(r=>r.id===id);
+ let row={id,strNo:$('strNo').value.trim()||nextNumber(),type:$('type').value,side:$('side').value,startCh:mToChainage(start),length:len,endCh:mToChainage(start+len),height:$('height').value,remarks:$('remarks').value.trim(),photos:[...editingPhotos,...pendingPhotos],updatedAt:new Date().toISOString(),createdAt:old?.createdAt||new Date().toISOString()};
+ try{await saveRecord(row);resetForm();await refresh();alert('Structure saved successfully.')}
+ catch(err){alert('Could not save. Your browser storage may be full. Export a backup and reduce photo sizes.')}
+});
+
+function editRecord(id){const r=records.find(x=>x.id===id);if(!r)return;$('recordId').value=r.id;$('strNo').value=r.strNo;$('type').value=r.type;$('side').value=r.side;$('startCh').value=r.startCh;$('length').value=r.length;$('height').value=r.height;$('remarks').value=r.remarks;$('endCh').value=r.endCh;editingPhotos=[...(r.photos||[])];pendingPhotos=[];$('photos').value='';showPreviews();$('formTitle').textContent='Edit '+r.strNo;$('entryPanel').scrollIntoView({behavior:'smooth'})}
+async function removeRecord(id){const r=records.find(x=>x.id===id);if(r&&confirm(`Delete ${r.strNo}? This also deletes its stored photographs.`)){await deleteRecord(id);await refresh()}}
+function resetFilters(){$('search').value='';$('filterType').value='';$('filterSide').value='';$('filterStart').value='';render()}
+function openImage(id,i){const r=records.find(x=>x.id===id),p=r?.photos?.[i];if(!p)return;$('largeImage').src=p.data;$('imageCaption').textContent=`${r.strNo} · ${r.type} · ${r.startCh} · ${p.name}`;$('imageModal').classList.add('open')}
+function closeImage(){$('imageModal').classList.remove('open')}
+
+function exportExcel(){const rows=[['S.N.','Structure No.','Type','Side','Start CH','Length (m)','End CH','Approx. Height (m)','Remarks','Photo filenames']];
+const sorted=[...records].sort((a,b)=>chainageToM(a.startCh)-chainageToM(b.startCh));sorted.forEach((r,i)=>rows.push([i+1,r.strNo,r.type,r.side,r.startCh,r.length,r.endCh,r.height,r.remarks,(r.photos||[]).map(p=>p.name).join('; ')]));
+const esc=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv='\uFEFF'+rows.map(row=>row.map(esc).join(',')).join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});downloadBlob(blob,'Road_Structure_Inventory.csv')}
+function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}
+
+/* ---------------- A4 report: 1 cm margins, one structure per page ---------------- */
+function printReport(){
+ if(!records.length){alert('No records to print.');return}
+ const w=window.open('','_blank');
+ if(!w){alert('Allow pop-ups to generate the PDF report.');return}
+ const sorted=[...records].sort((a,b)=>chainageToM(a.startCh)-chainageToM(b.startCh));
+ const total=sorted.length;
+ const fmtH=v=>(v===''||v==null)?'—':Number(v).toFixed(2);
+
+ const summaryRows=sorted.map((r,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(r.strNo)}</td><td>${escapeHtml(r.type)}</td><td>${escapeHtml(r.side)}</td><td>${escapeHtml(r.startCh)}</td><td>${Number(r.length).toFixed(2)}</td><td>${escapeHtml(r.endCh)}</td><td>${fmtH(r.height)}</td></tr>`).join('');
+
+ const detailPages=sorted.map((r,i)=>{
+  const photos=r.photos||[], n=photos.length;
+  let ph=68; if(n>3)ph=52; if(n>6)ph=42; if(n>9)ph=34; if(n>12)ph=28;
+  const photoBlock = n
+   ? `<div class="photos">${photos.map(p=>`<figure><img src="${p.data}" alt="" style="height:${ph}mm"><figcaption>${escapeHtml(p.name)}</figcaption></figure>`).join('')}</div>`
+   : `<p class="nophoto">No photographs attached.</p>`;
+  return `<section class="page">
+   <div class="page-head">
+    <div><h2>${escapeHtml(r.strNo)} — ${escapeHtml(r.type)}</h2><div class="sub">Structure ${i+1} of ${total}</div></div>
+    <div class="ch">${escapeHtml(r.startCh)} → ${escapeHtml(r.endCh)}</div>
+   </div>
+   <table class="details">
+    <tr><th>Structure No.</th><td>${escapeHtml(r.strNo)}</td><th>Structure Type</th><td>${escapeHtml(r.type)}</td></tr>
+    <tr><th>Side</th><td>${escapeHtml(r.side)}</td><th>Approx. Height (m)</th><td>${fmtH(r.height)}</td></tr>
+    <tr><th>Start CH</th><td>${escapeHtml(r.startCh)}</td><th>End CH</th><td>${escapeHtml(r.endCh)}</td></tr>
+    <tr><th>Length (m)</th><td>${Number(r.length).toFixed(2)}</td><th>Photographs</th><td>${n}</td></tr>
+   </table>
+   <div class="remarks"><b>Remarks:</b> ${escapeHtml(r.remarks||'—')}</div>
+   <h3>Photographs</h3>
+   ${photoBlock}
+  </section>`;
+ }).join('');
+
+ w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Road Structure Inventory Report</title><style>
+  @page{size:A4;margin:10mm}
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{font:10.5px/1.4 Arial,Helvetica,sans-serif;color:#1b2733;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  h1{font-size:18px;margin:0 0 4px;color:#17324d}
+  h2{font-size:15px;margin:0;color:#17324d}
+  h3{font-size:10.5px;margin:12px 0 6px;color:#17324d;text-transform:uppercase;letter-spacing:.05em}
+  .page{page-break-after:always;break-after:page}
+  .page:last-of-type{page-break-after:auto;break-after:auto}
+  .meta{color:#5a6b7b;font-size:10px;margin-bottom:14px}
+  .page-head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;border-bottom:2px solid #17324d;padding-bottom:6px;margin-bottom:10px}
+  .page-head .sub{font-size:9.5px;color:#657789;margin-top:2px}
+  .page-head .ch{font-weight:700;font-size:12px;color:#245b83;white-space:nowrap}
+  table{width:100%;border-collapse:collapse}
+  table.details th,table.details td{border:1px solid #c3cfda;padding:5px 7px;text-align:left;vertical-align:top;font-size:10.5px}
+  table.details th{background:#eef3f8;width:22%;font-weight:700;color:#17324d}
+  table.summary th,table.summary td{border:1px solid #b9c6d2;padding:4px 5px;font-size:9px;text-align:left}
+  table.summary th{background:#eef3f8;color:#17324d}
+  .summary-foot{margin-top:12px;font-size:9px;color:#657789}
+  .remarks{margin-top:10px;border:1px solid #c3cfda;border-radius:4px;padding:7px 9px;min-height:14mm;font-size:10.5px;background:#fafcfd}
+  .photos{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  figure{margin:0;padding:3px;border:1px solid #d5dee6;border-radius:3px;background:#fff;break-inside:avoid;page-break-inside:avoid}
+  figure img{width:100%;object-fit:contain;display:block;background:#f5f8fa}
+  figcaption{font-size:8px;color:#657789;margin-top:2px;word-break:break-all;line-height:1.25}
+  .nophoto{color:#657789;font-size:10px;font-style:italic}
+ </style></head><body>
+  <section class="page">
+   <h1>Road Structure Inventory Report</h1>
+   <div class="meta">Generated: ${new Date().toLocaleString()} · Total structures: ${total}</div>
+   <h2>Inventory Summary</h2>
+   <table class="summary"><thead><tr><th>S.N.</th><th>Str. No.</th><th>Type</th><th>Side</th><th>Start CH</th><th>Length (m)</th><th>End CH</th><th>Height (m)</th></tr></thead><tbody>${summaryRows}</tbody></table>
+   <div class="summary-foot">Detailed drawings/photographs for each structure follow, one structure per page.</div>
+  </section>
+  ${detailPages}
+  <script>window.onload=()=>setTimeout(()=>window.print(),500)<\/script>
+ </body></html>`);
+ w.document.close();
+}
+
+function exportBackup(){const blob=new Blob([JSON.stringify({app:'Road Structure Inventory System',version:1,exportedAt:new Date().toISOString(),records},null,2)],{type:'application/json'});downloadBlob(blob,'Road_Structure_Inventory_Backup.json')}
+async function restoreBackup(e){const f=e.target.files[0];if(!f)return;try{const data=JSON.parse(await f.text());if(!Array.isArray(data.records))throw Error('Invalid backup');if(!confirm(`Import ${data.records.length} records? Existing records with the same IDs will be replaced.`))return;for(const r of data.records)await saveRecord(r);await refresh();alert('Backup restored.')}catch(err){alert('Could not restore this backup file.')}e.target.value=''}
+async function clearAll(){if(!records.length)return;if(!confirm('Permanently delete ALL structure records and photographs from this browser? Export a backup first if needed.'))return;for(const r of records)await deleteRecord(r.id);resetForm();await refresh()}
+(async()=>{try{await openDB();await refresh()}catch(e){alert('This browser does not support local database storage. Please use a recent version of Chrome or Edge.')}})();
+</script>
+</body></html>
