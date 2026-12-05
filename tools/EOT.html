@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EOT Analysis Sheet</title>
+<style>
+:root{--bg:#f5f6f8;--w:#fff;--b:#d0d5dd;--t:#1d2433;--m:#667085;--p:#1f5fbf}
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 system-ui,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--t)}
+.top{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:10px 16px;background:#14213d;color:#fff}
+h1{font-size:18px;margin:0}.top span{opacity:.85;font-size:13px}.top b{background:#fff;color:#14213d;border-radius:12px;padding:2px 10px;margin-left:4px}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;padding:6px 11px;border:1px solid var(--b);background:#fff;color:var(--t);border-radius:6px;cursor:pointer}
+button.p{background:var(--p);color:#fff;border-color:var(--p)}
+nav{display:flex;gap:4px;padding:6px 16px 0;border-bottom:1px solid var(--b);background:#fff;position:sticky;top:0;z-index:5;overflow-x:auto}
+nav button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;white-space:nowrap}nav .on{border-color:var(--p);color:var(--p);font-weight:600}
+main{padding:16px;max-width:1400px;margin:auto}section{display:none}section.on{display:block}
+.card{background:var(--w);border:1px solid var(--b);border-radius:8px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:6px;align-items:center;margin:4px 0;flex-wrap:wrap}.grow{flex:1;min-width:160px}.full{width:100%;margin:4px 0}
+input,select{font:inherit;padding:5px 7px;border:1px solid var(--b);border-radius:6px;background:#fff;color:inherit}
+input[type=color]{padding:0;width:34px;height:30px}input[type=checkbox]{width:auto}
+h2{font-size:15px;margin:0 0 8px}.hint{color:var(--m);font-size:12px;margin:2px 0 8px}.pl{font-weight:600;margin-top:8px}
+.mo{background:var(--w);border:1px solid var(--b);border-radius:8px;margin-bottom:12px;padding:8px}.mo h3{margin:0 0 6px;font-size:14px}
+.sc{overflow-x:auto}table{border-collapse:collapse;font-size:12px}
+td,th{border:1px solid var(--b);height:24px;min-width:24px;text-align:center;padding:0 2px}
+.l{text-align:left!important;min-width:230px;white-space:nowrap;padding:0 6px}.l i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.c{cursor:pointer;user-select:none}.c:hover{background:#e8eefb}.c.on{background:var(--ec)}
+.x{background:#e4e7ec}.ni{color:var(--m);font-style:italic}.ov{background:#fde68a;font-weight:700}
+.t{font-weight:700;background:#f2f4f7;min-width:46px}.sum td{background:#f2f4f7}
+#sm td,#sm th{height:28px;padding:0 10px}#sm td:nth-child(2){text-align:center;min-width:80px}
+</style></head><body>
+<header class="top"><h1>EOT Analysis Sheet</h1><span>Net EOT days:<b id="net">0</b></span>
+<div class="btns"><button data-x="new">New</button><button data-x="open">Open .json</button><button data-x="save">Save .json</button><button class="p" data-x="xl">Excel (.xlsx)</button><button class="p" data-x="pdf">PDF</button></div></header>
+<input type="file" id="fi" accept=".json" hidden>
+<nav><button data-t="p" class="on">1 · Project &amp; Heading/Footing</button><button data-t="e">2 · Causes &amp; Proof URLs</button><button data-t="c">3 · Calendar (days lost)</button><button data-t="s">4 · Summary</button></nav>
+<main>
+<section id="t_p" class="on">
+<div class="card"><h2>Heading (top of every export)</h2><p class="hint">Add as many lines as you need: employer, project, contract no., document title…</p><div id="hd"></div></div>
+<div class="card"><h2>Period &amp; settings</h2><div class="row">From <input type="month" data-p="start" data-r="c"> to <input type="month" data-p="end" data-r="c">
+<label><input type="checkbox" data-p="ded" data-r="c" id="ded"> Deduct overlapped days (a day with 2+ causes counts once)</label></div>
+<div class="row">Original completion date (optional) <input type="date" data-p="orig" data-r="c"></div></div>
+<div class="card"><h2>Footing (bottom of every export)</h2><div id="ft"></div><h2 style="margin-top:14px">Signature blocks</h2><div id="sg"></div></div>
+</section>
+<section id="t_e"><p class="hint">Each cause is a row in the calendar. Untick “Include in EOT” to keep a cause on record but exclude it from the totals. Proof URLs go to the Excel “EOT Proof” sheet and the PDF evidence register.</p><div id="evs"></div><button data-x="ae">+ Add cause / event</button></section>
+<section id="t_c"><div class="card"><div class="row"><b>Quick mark:</b><select id="re"></select> from <input type="date" id="rf"> to <input type="date" id="rt"><button data-x="mark">Mark days</button><button data-x="clr">Clear days</button><button data-x="ae">+ Add cause</button></div>
+<p class="hint">Or click / drag directly on the day cells below. Yellow total = overlapping causes on the same day.</p></div><div id="cal"></div></section>
+<section id="t_s"><div class="card"><h2>Summary of days lost</h2><div id="sm"></div></div></section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const PAL=['#e57373','#64b5f6','#81c784','#ffb74d','#ba68c8','#4dd0e1','#a1887f','#f06292','#aed581','#9575cd'];
+const uid=()=>'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const newEv=()=>({id:uid(),n:'New cause',inc:1,c:PAL[S.ev.length%PAL.length],k:'',p:[]});
+const def=()=>{const y=new Date().getFullYear();return{start:y+'-01',end:y+'-12',ded:1,orig:'',
+heads:[{t:'Project Name / Contract No.',sz:14,b:1,al:'center'},{t:'Summary of Days Lost – Extension of Time (EOT) Analysis',sz:12,b:1,al:'center'}],
+foots:[{t:'Note: days lost are based on site records and the supporting evidence listed in the EOT Proof register.',sz:10,b:0,al:'left'}],
+sigs:[{r:'Prepared by',n:'',d:''},{r:'Checked by',n:'',d:''},{r:'Approved by',n:'',d:''}],
+ev:[{id:uid(),n:'Adverse weather / rainfall',inc:1,c:PAL[0],k:'',p:[]},{id:uid(),n:'Strike / civil disturbance',inc:1,c:PAL[1],k:'',p:[]}],m:{}}};
+let S;try{const j=JSON.parse(localStorage.getItem('eot1'));S=j&&j.ev?Object.assign(def(),j):def()}catch{S=def()}
+const save=()=>{try{localStorage.setItem('eot1',JSON.stringify(S))}catch{}};
+/* ---------- calculations ---------- */
+function months(){const[a0,b0]=(S.start||'').split('-').map(Number),[c,d]=(S.end||'').split('-').map(Number);let a=a0,b=b0,r=[];if(!a||!c)return[];while((a<c||(a==c&&b<=d))&&r.length<120){r.push(a+'-'+String(b).padStart(2,'0'));if(++b>12){b=1;a++}}if(!r.length)r.push(S.start);return r}
+const dim=k=>{const[y,m]=k.split('-').map(Number);return new Date(y,m,0).getDate()};
+const mname=k=>{const[y,m]=k.split('-').map(Number);return new Date(y,m-1,1).toLocaleString('en',{month:'long'})+' '+y};
+const has=(k,e,d)=>((S.m[k]||{})[e]||[]).includes(d);
+function set(k,e,d,v){const o=S.m[k]=S.m[k]||{},a=o[e]=o[e]||[],i=a.indexOf(d);if(v&&i<0)a.push(d);if(!v&&i>=0)a.splice(i,1)}
+const inc=()=>S.ev.filter(e=>e.inc),cnt=(k,d)=>inc().reduce((s,e)=>s+(has(k,e.id,d)?1:0),0);
+const evM=(k,e)=>((S.m[k]||{})[e]||[]).filter(d=>d<=dim(k)).length;
+const ovM=k=>{if(!S.ded)return 0;let s=0;for(let d=1;d<=dim(k);d++){const c=cnt(k,d);if(c>1)s+=c-1}return s};
+const grossM=k=>inc().reduce((s,e)=>s+evM(k,e.id),0),evT=e=>months().reduce((s,k)=>s+evM(k,e),0);
+function tot(){const ms=months(),g=ms.reduce((s,k)=>s+grossM(k),0),o=ms.reduce((s,k)=>s+ovM(k),0);return{g,o,n:g-o}}
+const rev=()=>new Date(Date.parse(S.orig+'T00:00:00Z')+tot().n*864e5).toISOString().slice(0,10);
+/* ---------- UI ---------- */
+const AL=['left','center','right'],SZ=[9,10,11,12,14,16,18];
+const lines=l=>S[l].map((x,i)=>`<div class="row"><input class="grow" data-p="${l}.${i}.t" value="${esc(x.t)}" placeholder="Text"><select data-p="${l}.${i}.sz">${SZ.map(z=>`<option${z==x.sz?' selected':''}>${z}</option>`).join('')}</select><select data-p="${l}.${i}.al">${AL.map(z=>`<option${z==x.al?' selected':''}>${z}</option>`).join('')}</select><label><input type="checkbox" data-p="${l}.${i}.b"${x.b?' checked':''}> Bold</label><button data-x="del" data-l="${l}" data-i="${i}">✕</button></div>`).join('')+`<button data-x="add" data-l="${l}">+ Add line</button>`;
+function setup(){$('#hd').innerHTML=lines('heads');$('#ft').innerHTML=lines('foots');
+$('#sg').innerHTML=S.sigs.map((s,i)=>`<div class="row"><input data-p="sigs.${i}.r" value="${esc(s.r)}" placeholder="Role"><input class="grow" data-p="sigs.${i}.n" value="${esc(s.n)}" placeholder="Name"><input class="grow" data-p="sigs.${i}.d" value="${esc(s.d)}" placeholder="Designation"></div>`).join('');
+document.querySelector('[data-p=start]').value=S.start;document.querySelector('[data-p=end]').value=S.end;document.querySelector('[data-p=orig]').value=S.orig||'';$('#ded').checked=!!S.ded}
+const okurl=u=>/^https?:\/\//i.test(u);
+function evs(){$('#evs').innerHTML=S.ev.map((e,i)=>`<div class="card"><div class="row"><input type="color" data-p="ev.${i}.c" data-r="c" value="${e.c}"><input class="grow" data-p="ev.${i}.n" data-r="c" value="${esc(e.n)}" placeholder="Cause / event name"><label title="Untick to exclude from totals"><input type="checkbox" data-p="ev.${i}.inc" data-r="c"${e.inc?' checked':''}> Include in EOT</label><button data-x="dev" data-i="${i}">Delete</button></div>
+<input class="full" data-p="ev.${i}.k" value="${esc(e.k||'')}" placeholder="Contract clause / short description (optional)"><div class="pl">Proof links (URL)</div>
+${e.p.map((p,j)=>`<div class="row"><input data-p="ev.${i}.p.${j}.t" value="${esc(p.t)}" placeholder="Title / source"><input class="grow" data-u="1" data-p="ev.${i}.p.${j}.u" value="${esc(p.u)}" placeholder="https://…">${okurl(p.u)?`<a href="${esc(p.u)}" target="_blank" rel="noopener">open ↗</a>`:''}<button data-x="dp" data-i="${i}" data-j="${j}">✕</button></div>`).join('')}<button data-x="ap" data-i="${i}">+ Add proof URL</button></div>`).join('')}
+function mh(k){const n=dim(k),E=S.ev,X='<td class="x"></td>';let h=`<h3>${mname(k)}</h3><div class="sc"><table><tr><th class="l">Cause \\ Date</th>`;
+for(let d=1;d<=31;d++)h+=`<th${d>n?' class="x"':''}>${d}</th>`;h+='<th class="t">Total</th></tr>';
+E.forEach(e=>{h+=`<tr><td class="l${e.inc?'':' ni'}"><i style="background:${e.c}"></i>${esc(e.n)}</td>`;for(let d=1;d<=31;d++)h+=d>n?X:`<td class="c${has(k,e.id,d)?' on':''}" data-e="${e.id}" data-d="${d}" style="--ec:${e.c}"></td>`;h+=`<td class="t">${evM(k,e.id)}</td></tr>`});
+h+='<tr class="sum"><td class="l">Total (claimed causes)</td>';for(let d=1;d<=31;d++){const c=d>n?0:cnt(k,d);h+=d>n?X:`<td${c>1?' class="ov"':''}>${c||''}</td>`}h+=`<td class="t">${grossM(k)}</td></tr>`;
+if(S.ded){h+='<tr class="sum"><td class="l">Less: overlapped days</td>';for(let d=1;d<=31;d++){const c=d>n?0:cnt(k,d);h+=d>n?X:`<td>${c>1?c-1:''}</td>`}h+=`<td class="t">${ovM(k)}</td></tr>`}
+return h+`<tr class="sum"><td class="l"><b>Net days lost</b></td><td colspan="31"></td><td class="t">${grossM(k)-ovM(k)}</td></tr></table></div>`}
+const cal=()=>{$('#cal').innerHTML=months().map(k=>`<div class="mo" data-k="${k}">${mh(k)}</div>`).join('')};
+function sum(){const t=tot();let h='<table><tr><th class="l">Cause</th><th>Days</th><th class="l">Status</th></tr>';
+S.ev.forEach(e=>h+=`<tr><td class="l"><i style="background:${e.c}"></i>${esc(e.n)}</td><td>${evT(e.id)}</td><td class="l">${e.inc?'Claimed':'Not claimed'}</td></tr>`);
+h+=`<tr class="sum"><td class="l">Total (claimed causes)</td><td>${t.g}</td><td></td></tr>`;if(S.ded)h+=`<tr class="sum"><td class="l">Less: overlapped days</td><td>${t.o?'-'+t.o:0}</td><td></td></tr>`;
+h+=`<tr class="sum"><td class="l"><b>Net EOT days</b></td><td><b>${t.n}</b></td><td></td></tr></table>`;
+if(S.orig)h+=`<p>Original completion: <b>${S.orig}</b> → Revised completion: <b>${rev()}</b></p>`;
+$('#sm').innerHTML=h;$('#net').textContent=t.n}
+const rsel=()=>{const v=$('#re').value;$('#re').innerHTML=S.ev.map(e=>`<option value="${e.id}"${e.id==v?' selected':''}>${esc(e.n)}</option>`).join('')};
+function all(w){if(w=='a'){setup();evs()}cal();sum();rsel()}
+const tab=t=>{document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id=='t_'+t));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==t))};
+/* ---------- events ---------- */
+function setp(p,v){const a=p.split('.');let o=S;for(let i=0;i<a.length-1;i++)o=o[a[i]];o[a[a.length-1]]=v}
+document.addEventListener('input',e=>{const t=e.target,p=t.dataset.p;if(!p)return;let v=t.type=='checkbox'?+t.checked:t.value;if(/\.sz$/.test(p))v=+v;setp(p,v);save()});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.u&&t.value&&!okurl(t.value)){t.value='https://'+t.value.trim();setp(t.dataset.p,t.value);save()}if(t.dataset.u)evs();if(t.dataset.r)all('c')});
+document.addEventListener('click',e=>{const tb=e.target.closest('[data-t]');if(tb)return tab(tb.dataset.t);const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x,i=+b.dataset.i,j=+b.dataset.j,l=b.dataset.l;
+if(x=='add'){S[l].push({t:'',sz:10,b:0,al:'left'});setup()}
+else if(x=='del'){S[l].splice(i,1);setup()}
+else if(x=='ae'){S.ev.push(newEv());all('a');tab('e')}
+else if(x=='dev'){if(!confirm('Delete this cause and all its marked days?'))return;const id=S.ev[i].id;S.ev.splice(i,1);Object.values(S.m).forEach(o=>delete o[id]);all('a')}
+else if(x=='ap'){S.ev[i].p.push({t:'',u:''});evs()}
+else if(x=='dp'){S.ev[i].p.splice(j,1);evs()}
+else if(x=='mark')mark(1);else if(x=='clr')mark(0);
+else if(x=='new'){if(confirm('Start a new blank project? Unsaved data will be lost (use Save .json first).')){S=def();all('a')}}
+else if(x=='open')$('#fi').click();
+else if(x=='save')dl(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),fn('json'));
+else if(x=='xl')xl();else if(x=='pdf')pdf();
+save()});
+$('#fi').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(r.result);if(!j.ev)throw 0;S=Object.assign(def(),j);all('a');save()}catch{alert('Not a valid EOT project file.')}};r.readAsText(f);e.target.value=''});
+let dr=null;
+function ap(t){const mo=t.closest('.mo'),k=mo.dataset.k;if(has(k,t.dataset.e,+t.dataset.d)==dr.v)return;set(k,t.dataset.e,+t.dataset.d,dr.v);save();mo.innerHTML=mh(k);sum()}
+$('#cal').addEventListener('mousedown',e=>{const t=e.target.closest('.c');if(!t)return;e.preventDefault();dr={v:!t.classList.contains('on')};ap(t)});
+$('#cal').addEventListener('mouseover',e=>{if(!dr)return;const t=e.target.closest('.c');if(t)ap(t)});
+addEventListener('mouseup',()=>dr=null);
+function mark(v){const e=$('#re').value,a=$('#rf').value,b=$('#rt').value;if(!e||!a||!b)return alert('Choose a cause, a from date and a to date.');
+let d=new Date(a+'T00:00:00'),z=new Date(b+'T00:00:00');if(d>z)[d,z]=[z,d];
+for(;d<=z;d.setDate(d.getDate()+1)){const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');if(k<S.start)S.start=k;if(k>S.end)S.end=k;set(k,e,d.getDate(),v)}
+save();setup();cal();sum()}
+/* ---------- export helpers ---------- */
+const dl=(blob,name)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+const fn=ext=>((((S.heads.find(h=>h.t)||{}).t||'EOT_Analysis').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_').slice(0,60))||'EOT')+'.'+ext;
+/* ---------- Excel (formulas preserved) ---------- */
+async function xl(){
+if(!window.ExcelJS)return alert('Excel library did not load (check internet connection).');
+const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('EOT Analysis',{pageSetup:{orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0}}),L=33,E=S.ev,I=inc(),ms=months();
+const cl=n=>ws.getColumn(n).letter,B={top:{style:'thin'},left:{style:'thin'},bottom:{style:'thin'},right:{style:'thin'}},fl=h=>({type:'pattern',pattern:'solid',fgColor:{argb:'FF'+h.replace('#','').toUpperCase()}});
+ws.getColumn(1).width=44;for(let c=2;c<L;c++)ws.getColumn(c).width=3.4;ws.getColumn(L).width=11;
+const sty=(r,a,b,o)=>{for(let c=a;c<=b;c++)Object.assign(ws.getCell(r,c),o)};
+const bar=(r,txt,sz)=>{ws.mergeCells(r,1,r,L);Object.assign(ws.getCell(r,1),{value:txt,font:{bold:true,size:sz||11},fill:fl('D9E1F2')})};
+let r=1;
+S.heads.filter(h=>h.t).forEach(h=>{ws.mergeCells(r,1,r,L);Object.assign(ws.getCell(r,1),{value:h.t,font:{name:'Arial',size:+h.sz,bold:!!h.b},alignment:{horizontal:h.al,vertical:'middle',wrapText:true}});r++});r++;
+const ref={},ovs=[];
+ms.forEach(k=>{const n=dim(k);bar(r++,mname(k));
+ ws.getCell(r,1).value='Cause \\ Date';for(let d=1;d<=31;d++)ws.getCell(r,1+d).value=d;ws.getCell(r,L).value='Sub-total';
+ sty(r,1,L,{font:{bold:true},border:B,alignment:{horizontal:'center'}});ws.getCell(r,1).alignment={horizontal:'left'};r++;
+ const rw={};
+ E.forEach(e=>{rw[e.id]=r;Object.assign(ws.getCell(r,1),{value:e.n,font:{italic:!e.inc,color:{argb:e.inc?'FF000000':'FF808080'}},border:B});
+  for(let d=1;d<=31;d++){const x=ws.getCell(r,1+d);x.border=B;x.alignment={horizontal:'center'};if(d>n)x.fill=fl('D9D9D9');else if(has(k,e.id,d)){x.value=1;x.fill=fl(e.c)}}
+  Object.assign(ws.getCell(r,L),{value:{formula:`SUM(B${r}:AF${r})`,result:evM(k,e.id)},font:{bold:true},border:B,alignment:{horizontal:'center'}});
+  (ref[e.id]=ref[e.id]||[]).push(cl(L)+r);r++});
+ const tr=r;ws.getCell(r,1).value='Total days lost (claimed causes)';
+ for(let d=1;d<=n;d++)ws.getCell(r,1+d).value=I.length?{formula:'SUM('+I.map(e=>cl(1+d)+rw[e.id]).join(',')+')',result:cnt(k,d)}:0;
+ ws.getCell(r,L).value={formula:`SUM(B${r}:AF${r})`,result:grossM(k)};
+ const tot_=()=>{sty(r,1,L,{font:{bold:true},border:B,alignment:{horizontal:'center'},fill:fl('F2F2F2')});ws.getCell(r,1).alignment={horizontal:'left'}};tot_();r++;
+ let orow=0;
+ if(S.ded){ws.getCell(r,1).value='Less: overlapped days';for(let d=1;d<=n;d++){const c=cl(1+d)+tr;ws.getCell(r,1+d).value={formula:`IF(${c}>1,${c}-1,0)`,result:Math.max(0,cnt(k,d)-1)}}
+  ws.getCell(r,L).value={formula:`SUM(B${r}:AF${r})`,result:ovM(k)};tot_();ovs.push(cl(L)+r);orow=r;r++}
+ ws.getCell(r,1).value='Net days lost in month';ws.getCell(r,L).value={formula:cl(L)+tr+(orow?'-'+cl(L)+orow:''),result:grossM(k)-ovM(k)};tot_();r+=2});
+bar(r++,'Summary of Days Lost',12);
+const row3=(a,v,rem,b)=>{ws.mergeCells(r,2,r,6);ws.mergeCells(r,7,r,L);ws.getCell(r,1).value=a;ws.getCell(r,2).value=v;ws.getCell(r,7).value=rem||'';sty(r,1,L,{border:B,font:{bold:!!b}});ws.getCell(r,2).alignment={horizontal:'center'};return r++};
+const sr={};E.forEach(e=>{sr[e.id]=row3(e.n,{formula:'SUM('+((ref[e.id]||[]).join(',')||'0')+')',result:evT(e.id)},(e.inc?'Claimed':'Not claimed (excluded)')+(e.k?' – '+e.k:''))});
+const t=tot(),gr=row3('Total days lost (claimed causes)',I.length?{formula:'SUM('+I.map(e=>'B'+sr[e.id]).join(',')+')',result:t.g}:0,'',1);
+let orr=0;if(S.ded)orr=row3('Less: overlapped days',{formula:ovs.length?'-SUM('+ovs.join(',')+')':'0',result:-t.o},'',1);
+const nr=row3('Net EOT days',{formula:'B'+gr+(orr?'+B'+orr:''),result:t.n},'',1);
+if(S.orig){const od=row3('Original completion date',new Date(S.orig+'T00:00:00Z'),'');ws.getCell(od,2).numFmt='dd-mmm-yyyy';
+ const rv=row3('Revised completion date',{formula:`B${od}+B${nr}`,result:new Date(Date.parse(S.orig+'T00:00:00Z')+t.n*864e5)},'',1);ws.getCell(rv,2).numFmt='dd-mmm-yyyy'}
+r++;S.foots.filter(f=>f.t).forEach(f=>{ws.mergeCells(r,1,r,L);Object.assign(ws.getCell(r,1),{value:f.t,font:{size:+f.sz,bold:!!f.b},alignment:{horizontal:f.al,wrapText:true,vertical:'top'}});r++});
+const sg=S.sigs.filter(s=>s.r||s.n||s.d).slice(0,3);
+if(sg.length){r+=3;const sp=[[1,1],[2,16],[17,33]];sg.forEach((s,i)=>{const[a,b]=sp[i];[[s.r,1],[s.n,0],[s.d,0]].forEach(([v,bo],j)=>{if(b>a)ws.mergeCells(r+j,a,r+j,b);Object.assign(ws.getCell(r+j,a),{value:v,font:{bold:!!bo},alignment:{horizontal:'center'},border:j==0?{top:{style:'thin'}}:{}})})})}
+ws.headerFooter.oddFooter='&L'+(((S.heads.find(h=>h.t)||{}).t)||'').replace(/&/g,'&&')+'&RPage &P of &N';
+const ps=wb.addWorksheet('EOT Proof');ps.columns=[{header:'Cause',width:40},{header:'Source / Title',width:55},{header:'URL',width:100}];ps.getRow(1).font={bold:true};
+E.forEach(e=>e.p.filter(p=>p.u).forEach(p=>{const row=ps.addRow([e.n,p.t||'',{text:p.u,hyperlink:p.u}]);row.getCell(3).font={color:{argb:'FF0563C1'},underline:true}}));
+dl(new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),fn('xlsx'))}
+/* ---------- PDF ---------- */
+function pdf(){
+if(!window.jspdf)return alert('PDF library did not load (check internet connection).');
+const{jsPDF}=window.jspdf,doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'}),W=297,H=210,M=10,E=S.ev,ms=months(),
+T=s=>String(s??'').replace(/[^\x20-\x7E\xA0-\xFF\u2013\u2014\u2018\u2019\u201C\u201D]/g,'?'),rgb=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16));
+let y=M;const need=h=>{if(y+h>H-14){doc.addPage();y=M}};
+const textLines=l=>S[l].filter(h=>h.t).forEach(h=>{const z=+h.sz;doc.setFont('helvetica',h.b?'bold':'normal').setFontSize(z).setTextColor(0);doc.splitTextToSize(T(h.t),W-2*M).forEach(s=>{need(z*.45);doc.text(s,h.al=='center'?W/2:h.al=='right'?W-M:M,y+z*.3,{align:h.al});y+=z*.42});y+=1});
+textLines('heads');y+=3;
+ms.forEach(k=>{const n=dim(k);need((E.length+4)*4.4+8);doc.setFont('helvetica','bold').setFontSize(9).setTextColor(0);doc.text(mname(k),M,y+3);y+=4.5;
+ const day=f=>Array.from({length:31},(_,i)=>i+1>n?'':f(i+1));
+ const body=E.map(e=>[T(e.n)+(e.inc?'':' (not claimed)'),...day(d=>has(k,e.id,d)?'1':''),evM(k,e.id)]);
+ body.push(['Total (claimed causes)',...day(d=>cnt(k,d)||''),grossM(k)]);
+ if(S.ded)body.push(['Less: overlapped days',...day(d=>{const c=cnt(k,d);return c>1?c-1:''}),ovM(k)]);
+ body.push(['Net days lost',...day(()=>''),grossM(k)-ovM(k)]);
+ const cs={0:{halign:'left',cellWidth:52},32:{cellWidth:12,fontStyle:'bold'}};for(let i=1;i<=31;i++)cs[i]={cellWidth:6.8};
+ doc.autoTable({startY:y,head:[['Cause \\ Date',...Array.from({length:31},(_,i)=>i+1),'Total']],body,theme:'grid',margin:{left:M,right:M},styles:{fontSize:6.5,cellPadding:.7,halign:'center',lineWidth:.1,lineColor:[150,150,150],textColor:20},headStyles:{fillColor:[217,225,242],textColor:20},columnStyles:cs,
+ didParseCell:h=>{if(h.section!='body')return;const ri=h.row.index,ci=h.column.index;
+  if(ri<E.length&&ci>=1&&ci<=31){if(ci>n)h.cell.styles.fillColor=[217,217,217];else if(has(k,E[ri].id,ci))h.cell.styles.fillColor=rgb(E[ri].c)}
+  else if(ri>=E.length){h.cell.styles.fontStyle='bold';h.cell.styles.fillColor=ci>n&&ci<=31?[217,217,217]:[242,242,242]}}});
+ y=doc.lastAutoTable.finalY+5});
+need((E.length+6)*6+10);doc.setFont('helvetica','bold').setFontSize(10).setTextColor(0);doc.text('Summary of Days Lost',M,y+3);y+=5;const t=tot();
+const sb=E.map(e=>[T(e.n)+(e.k?' - '+T(e.k):''),evT(e.id),e.inc?'Claimed':'Not claimed']);sb.push(['Total (claimed causes)',t.g,'']);if(S.ded)sb.push(['Less: overlapped days',t.o?-t.o:0,'']);sb.push(['Net EOT days',t.n,'']);
+if(S.orig)sb.push(['Original completion date',S.orig,''],['Revised completion date',rev(),'']);
+doc.autoTable({startY:y,head:[['Cause','Days','Status']],body:sb,theme:'grid',tableWidth:190,margin:{left:M},styles:{fontSize:8,cellPadding:1.2,lineColor:[150,150,150],lineWidth:.1,textColor:20},headStyles:{fillColor:[217,225,242],textColor:20},columnStyles:{1:{halign:'center',cellWidth:35},2:{cellWidth:35}},didParseCell:h=>{if(h.section=='body'&&h.row.index>=E.length)h.cell.styles.fontStyle='bold'}});
+y=doc.lastAutoTable.finalY+6;textLines('foots');
+const sg=S.sigs.filter(s=>s.r||s.n||s.d).slice(0,3);
+if(sg.length){need(34);y+=18;const w=(W-2*M)/3;sg.forEach((s,i)=>{const x=M+i*w+w/2;doc.setDrawColor(0).line(x-w/2+10,y,x+w/2-10,y);doc.setFont('helvetica','bold').setFontSize(9).setTextColor(0).text(T(s.r),x,y+4,{align:'center'});doc.setFont('helvetica','normal').text(T(s.n),x,y+8.5,{align:'center'});doc.text(T(s.d),x,y+13,{align:'center'})})}
+const P=E.flatMap(e=>e.p.filter(p=>p.u).map(p=>[T(e.n),T(p.t),p.u]));
+if(P.length){doc.addPage();doc.setFont('helvetica','bold').setFontSize(10).setTextColor(0).text('EOT Proof / Evidence Register',M,M+4);
+ doc.autoTable({startY:M+8,head:[['Cause','Source / Title','URL']],body:P,theme:'grid',margin:{left:M,right:M},styles:{fontSize:7.5,cellPadding:1.2,lineColor:[150,150,150],lineWidth:.1,overflow:'linebreak',textColor:20},headStyles:{fillColor:[217,225,242],textColor:20},columnStyles:{0:{cellWidth:50},1:{cellWidth:65},2:{cellWidth:162}},
+ didParseCell:h=>{if(h.section=='body'&&h.column.index==2)h.cell.styles.textColor=[5,99,193]},
+ didDrawCell:h=>{if(h.section=='body'&&h.column.index==2)doc.link(h.cell.x,h.cell.y,h.cell.width,h.cell.height,{url:h.cell.raw})}})}
+const N=doc.getNumberOfPages();for(let i=1;i<=N;i++){doc.setPage(i);doc.setFont('helvetica','normal').setFontSize(7).setTextColor(100);doc.text(T((S.heads.find(h=>h.t)||{}).t||''),M,H-5);doc.text(`Page ${i} of ${N}`,W-M,H-5,{align:'right'})}
+doc.save(fn('pdf'))}
+all('a');
+</script></body></html>
