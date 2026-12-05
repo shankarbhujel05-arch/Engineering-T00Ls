@@ -1,0 +1,1693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EOT Analysis Sheet — Enterprise Edition</title>
+  <!-- Tailwind CSS for modern enterprise styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <!-- Export Libraries: ExcelJS, jsPDF, jsPDF-AutoTable -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#1e1b4b',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Custom scrollbars & interactive calendar grid rules */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    .cal-table { border-collapse: separate; border-spacing: 0; font-size: 12px; width: 100%; }
+    .cal-table th, .cal-table td {
+      border-right: 1px solid #e2e8f0;
+      border-bottom: 1px solid #e2e8f0;
+      height: 28px;
+      min-width: 28px;
+      text-align: center;
+      padding: 0 3px;
+    }
+    .cal-table tr:first-child th { border-top: 1px solid #e2e8f0; }
+    .cal-table tr th:first-child, .cal-table tr td:first-child {
+      border-left: 1px solid #e2e8f0;
+      position: sticky;
+      left: 0;
+      z-index: 2;
+      background: #ffffff;
+    }
+    .cal-table tr:first-child th:first-child { background: #f8fafc; z-index: 3; }
+    .cal-table tr.sum-row td:first-child { background: #f8fafc; }
+
+    .cal-cell {
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.1s ease;
+    }
+    .cal-cell:hover {
+      background-color: #e0e7ff;
+      box-shadow: inset 0 0 0 1.5px #4f46e5;
+    }
+    .cal-cell.on {
+      background-color: var(--ec) !important;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+    }
+    .cal-cell.on:hover {
+      filter: brightness(0.94);
+    }
+    .cal-invalid {
+      background-color: #f1f5f9 !important;
+      background-image: repeating-linear-gradient(45deg, transparent, transparent 4px, #e2e8f0 4px, #e2e8f0 5px);
+    }
+    .cal-wknd {
+      background-color: #f8fafc;
+    }
+    .ov-badge {
+      background-color: #fef3c7 !important;
+      color: #92400e !important;
+      font-weight: 700;
+    }
+    @keyframes slideInRight {
+      from { opacity: 0; transform: translateX(20px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    .toast-enter { animation: slideInRight 0.22s ease-out forwards; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Top Enterprise Application Header -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 shadow-sm">
+    <div class="max-w-[1480px] mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <!-- Brand & Persistence Indicator -->
+      <div class="flex items-center gap-3.5">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center shadow-inner border border-indigo-400/30 shrink-0">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">EOT Analysis Sheet</h1>
+            <span id="saveStatus" class="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              <span id="saveStatusText">Auto-saved locally</span>
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">Extension of Time Claims, Concurrent Delay Deduction &amp; Evidence Register</p>
+        </div>
+      </div>
+
+      <!-- Toolbar Actions -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- JSON Import / Export -->
+        <div class="inline-flex rounded-lg shadow-sm bg-slate-800/80 p-0.5 border border-slate-700">
+          <button data-x="open" title="Import JSON project file" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-200 hover:text-white hover:bg-slate-700/80 rounded-md transition">
+            <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            Open .json
+          </button>
+          <button data-x="save" title="Download backup JSON file" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-200 hover:text-white hover:bg-slate-700/80 rounded-md transition">
+            <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            Save .json
+          </button>
+        </div>
+
+        <!-- Excel & PDF Exports -->
+        <button data-x="xl" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          Excel (.xlsx)
+        </button>
+        <button data-x="pdf" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 rounded-lg shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+          Export PDF
+        </button>
+
+        <!-- Explicit Reset Button -->
+        <button data-x="reset" title="Clear all saved data and reset to default template" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-rose-100 bg-rose-600/90 hover:bg-rose-600 border border-rose-500/50 rounded-lg shadow-sm transition ml-1">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          Reset Data
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <input type="file" id="fi" accept=".json" hidden>
+
+  <!-- Executive KPI Ribbon -->
+  <div class="bg-white border-b border-slate-200">
+    <div class="max-w-[1480px] mx-auto px-4 sm:px-6 py-3 grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+        <div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Gross Claimed Days</div>
+          <div id="kpiGross" class="text-xl font-bold font-mono text-slate-900 mt-0.5">0</div>
+        </div>
+        <div class="w-9 h-9 rounded-lg bg-slate-200/70 text-slate-600 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between p-3 rounded-xl bg-amber-50/60 border border-amber-200/70">
+        <div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-700">Overlap Deducted</div>
+          <div id="kpiOv" class="text-xl font-bold font-mono text-amber-800 mt-0.5">0</div>
+        </div>
+        <div class="w-9 h-9 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between p-3 rounded-xl bg-indigo-50/70 border border-indigo-200">
+        <div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-indigo-700">Net EOT Days</div>
+          <div id="kpiNet" class="text-xl font-bold font-mono text-indigo-700 mt-0.5">0</div>
+        </div>
+        <div class="w-9 h-9 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/80">
+        <div class="min-w-0 pr-2">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">Revised Completion</div>
+          <div id="kpiRev" class="text-sm sm:text-base font-bold text-emerald-900 mt-1 truncate">Not set</div>
+        </div>
+        <div class="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sticky Navigation Tabs -->
+  <nav class="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-xs">
+    <div class="max-w-[1480px] mx-auto px-4 sm:px-6 flex gap-1 overflow-x-auto">
+      <button data-t="p" class="nav-btn on inline-flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 border-indigo-600 text-indigo-600 whitespace-nowrap transition">
+        <span class="w-5 h-5 rounded-full text-xs font-bold flex items-center justify-center bg-indigo-100 text-indigo-700">1</span>
+        Project &amp; Heading/Footing
+      </button>
+      <button data-t="e" class="nav-btn inline-flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition">
+        <span class="w-5 h-5 rounded-full text-xs font-bold flex items-center justify-center bg-slate-100 text-slate-600">2</span>
+        Causes &amp; Proof URLs
+        <span id="badgeCauses" class="ml-0.5 text-xs font-mono px-1.5 py-0.2 bg-slate-100 text-slate-600 rounded-md">0</span>
+      </button>
+      <button data-t="c" class="nav-btn inline-flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition">
+        <span class="w-5 h-5 rounded-full text-xs font-bold flex items-center justify-center bg-slate-100 text-slate-600">3</span>
+        Calendar (Days Lost)
+      </button>
+      <button data-t="s" class="nav-btn inline-flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap transition">
+        <span class="w-5 h-5 rounded-full text-xs font-bold flex items-center justify-center bg-slate-100 text-slate-600">4</span>
+        Executive Summary
+      </button>
+    </div>
+  </nav>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1480px] w-full mx-auto px-4 sm:px-6 py-6">
+
+    <!-- TAB 1: Project & Heading/Footing -->
+    <section id="t_p" class="tab-sec space-y-5">
+      <!-- Document Heading -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Document Heading Lines</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Printed at the top of every Excel &amp; PDF export (e.g., Employer, Project Title, Contract Reference).</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button data-x="tplHeads" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-lg transition">
+              Insert Standard Template
+            </button>
+            <button data-x="add" data-l="heads" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition">
+              + Add Heading Line
+            </button>
+          </div>
+        </div>
+        <div id="hd" class="space-y-2.5"></div>
+      </div>
+
+      <!-- Key Dates & Analysis Period Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- Key Contract Dates -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5">
+          <h2 class="text-base font-bold text-slate-900">Key Contract Dates</h2>
+          <p class="text-xs text-slate-500 mt-0.5 mb-4">Formatted as a two-column header band below the title in Excel and PDF exports.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Agreement Date</label>
+              <input type="date" data-p="agr" data-r="c" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Original Completion Date</label>
+              <input type="date" data-p="orig" data-r="c" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none">
+            </div>
+          </div>
+          <div id="kdp" class="mt-4 p-3 rounded-lg bg-slate-50 border border-slate-200/80 text-xs text-slate-600"></div>
+        </div>
+
+        <!-- Analysis Period & Overlap Settings -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5">
+          <h2 class="text-base font-bold text-slate-900">Analysis Period &amp; Concurrency Rule</h2>
+          <p class="text-xs text-slate-500 mt-0.5 mb-4">Define the monthly calendar range and how concurrent delays on identical dates are treated.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">From Month</label>
+              <input type="month" data-p="start" data-r="c" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">To Month</label>
+              <input type="month" data-p="end" data-r="c" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none">
+            </div>
+          </div>
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <span class="text-[11px] text-slate-500">Leave blank until needed, or quickly initialize months:</span>
+            <div class="flex items-center gap-2">
+              <button data-x="addCurMonth" class="px-2.5 py-1 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-md transition">+ Current Month</button>
+              <button data-x="clrPeriod" class="px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-rose-600 bg-slate-100 hover:bg-rose-50 border border-slate-200 rounded-md transition">Clear Period</button>
+            </div>
+          </div>
+          <label class="mt-3.5 flex items-start gap-2.5 p-3 rounded-lg bg-indigo-50/50 border border-indigo-100 cursor-pointer">
+            <input type="checkbox" data-p="ded" data-r="c" id="ded" class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+            <span class="text-xs text-slate-700 leading-relaxed">
+              <strong class="font-semibold text-slate-900">Deduct overlapped (concurrent) days:</strong> When 2 or more claimed causes occur on the same calendar date, count the net delay only once.
+            </span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Document Footing & Signatures -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-6">
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Document Footing Notes</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Disclaimer or explanatory notes printed below the summary table.</p>
+            </div>
+            <button data-x="add" data-l="foots" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition">
+              + Add Footing Line
+            </button>
+          </div>
+          <div id="ft" class="space-y-2.5"></div>
+        </div>
+
+        <div class="border-t border-slate-200 pt-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Sign-off &amp; Approval Blocks</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Up to 3 signature columns rendered at the bottom of exported reports.</p>
+            </div>
+            <button data-x="addSig" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-lg transition">
+              + Add Signature Block
+            </button>
+          </div>
+          <div id="sg" class="space-y-2.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Causes & Proof URLs -->
+    <section id="t_e" class="tab-sec hidden space-y-4">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">Delay Causes &amp; Evidence Register</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Add delay events, assign color codes, attach supporting URLs (included in the Excel “EOT Proof” sheet &amp; PDF register), or toggle claim inclusion.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button data-x="ae" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 rounded-lg shadow-xs transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            Add New Cause / Event
+          </button>
+        </div>
+      </div>
+
+      <div id="evs" class="space-y-4"></div>
+    </section>
+
+    <!-- TAB 3: Calendar (Days Lost) -->
+    <section id="t_c" class="tab-sec hidden space-y-4">
+      <!-- Quick Mark & Bulk Clear Toolbar -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-4 space-y-3">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div class="flex flex-wrap items-end gap-2.5 flex-1">
+            <div class="min-w-[200px] flex-1 max-w-xs">
+              <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Select Cause</label>
+              <select id="re" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none"></select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">From Date</label>
+              <input type="date" id="rf" class="px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">To Date</label>
+              <input type="date" id="rt" class="px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none">
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button data-x="mark" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 rounded-lg shadow-xs transition">
+                Mark Range
+              </button>
+              <button data-x="clr" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg transition">
+                Clear Range
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button data-x="ae" class="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition">
+              + Add Cause
+            </button>
+            <button data-x="addNextMonth" class="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition">
+              + Add Month
+            </button>
+            <button data-x="clrAllCal" class="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition">
+              Clear All Calendar Days
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-500">
+          <span>Tip: Click or click-and-drag directly across calendar cells to mark or unmark days.</span>
+          <div class="flex items-center gap-4">
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-xs bg-amber-200 border border-amber-400 inline-block"></span> Overlapping causes</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-xs cal-invalid border border-slate-300 inline-block"></span> Non-existent date</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Monthly Grids Container -->
+      <div id="cal" class="space-y-4"></div>
+    </section>
+
+    <!-- TAB 4: Summary -->
+    <section id="t_s" class="tab-sec hidden space-y-5">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Summary of Days Lost &amp; EOT Entitlement</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Consolidated breakdown across the selected analysis period.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button data-x="xl" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition">
+              Download Excel (.xlsx)
+            </button>
+            <button data-x="pdf" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition">
+              Download PDF
+            </button>
+          </div>
+        </div>
+        <div id="sm" class="overflow-x-auto"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Custom Confirmation / Message Modal -->
+  <div id="modalBackdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 space-y-4">
+      <div class="flex items-start gap-3.5">
+        <div id="modalIcon" class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+        </div>
+        <div>
+          <h3 id="modalTitle" class="text-base font-bold text-slate-900">Confirm Action</h3>
+          <p id="modalBody" class="text-sm text-slate-600 mt-1 leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button id="modalCancel" class="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition">Cancel</button>
+        <button id="modalConfirm" class="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 rounded-lg shadow-xs transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    /* ==========================================================================
+       UTILITIES, STATE & PERSISTENCE
+       ========================================================================== */
+    const STORAGE_KEY = 'eot_analysis_v2';
+    const $ = s => document.querySelector(s);
+    const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+    const PAL = [
+      '#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6',
+      '#06b6d4', '#ec4899', '#84cc16', '#f97316', '#6366f1'
+    ];
+
+    const uid = () => 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const newEv = () => ({
+      id: uid(),
+      n: '',
+      inc: 1,
+      c: PAL[S.ev.length % PAL.length],
+      k: '',
+      p: []
+    });
+
+    /* Date formatting helpers */
+    const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const ordinal = n => {
+      const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
+      return n + (s[(v - 20) % 10] || s[v] || s[0]);
+    };
+    const fdate = s => {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
+      if (!m) return '';
+      return ordinal(+m[3]) + ' ' + MONTHS[+m[2] - 1] + ' ' + m[1];
+    };
+
+    const curMonthStr = () => {
+      const now = new Date();
+      return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+    };
+
+    const nextMonthStr = ym => {
+      const [y, m] = ym.split('-').map(Number);
+      return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+    };
+
+    /* Clean blank default state — no pre-populated causes, calendar months, or clutter */
+    const def = () => ({
+      start: '',
+      end: '',
+      ded: 1,
+      orig: '',
+      agr: '',
+      heads: [],
+      foots: [],
+      sigs: [],
+      ev: [],
+      m: {}
+    });
+
+    /* Load persisted state unless user explicitly clicks Reset Data */
+    let S;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      S = parsed && Array.isArray(parsed.ev) ? Object.assign(def(), parsed) : def();
+    } catch {
+      S = def();
+    }
+
+    let saveTimer = null;
+    const save = () => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(S));
+        const st = $('#saveStatusText');
+        if (st) {
+          st.textContent = 'Saving...';
+          clearTimeout(saveTimer);
+          saveTimer = setTimeout(() => {
+            const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            st.textContent = `Saved (${now})`;
+          }, 300);
+        }
+      } catch (err) {
+        console.error('Storage save failed', err);
+      }
+    };
+
+    /* ==========================================================================
+       TOAST NOTIFICATIONS & CUSTOM CONFIRMATION MODAL
+       ========================================================================== */
+    function toast(msg, type = 'info') {
+      const container = $('#toastContainer');
+      const el = document.createElement('div');
+      const styles = {
+        info: 'bg-slate-900 text-white border-slate-700',
+        success: 'bg-emerald-700 text-white border-emerald-600',
+        warn: 'bg-amber-600 text-white border-amber-500',
+        danger: 'bg-rose-700 text-white border-rose-600'
+      };
+      el.className = `toast-enter pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-xl shadow-lg border text-xs font-medium ${styles[type] || styles.info}`;
+      el.innerHTML = `<span>${esc(msg)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.2s ease';
+        setTimeout(() => el.remove(), 220);
+      }, 2800);
+    }
+
+    function askConfirm({ title, body, confirmText = 'Confirm', danger = true }) {
+      return new Promise(resolve => {
+        const backdrop = $('#modalBackdrop');
+        $('#modalTitle').textContent = title;
+        $('#modalBody').textContent = body;
+        const btnOk = $('#modalConfirm');
+        const btnCancel = $('#modalCancel');
+        btnOk.textContent = confirmText;
+        btnOk.className = danger
+          ? 'px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 rounded-lg shadow-xs transition'
+          : 'px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 rounded-lg shadow-xs transition';
+        $('#modalIcon').className = danger
+          ? 'w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0'
+          : 'w-10 h-10 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0';
+
+        backdrop.classList.remove('hidden');
+        backdrop.classList.add('flex');
+
+        const cleanup = result => {
+          backdrop.classList.add('hidden');
+          backdrop.classList.remove('flex');
+          btnOk.removeEventListener('click', onOk);
+          btnCancel.removeEventListener('click', onCancel);
+          resolve(result);
+        };
+        const onOk = () => cleanup(true);
+        const onCancel = () => cleanup(false);
+
+        btnOk.addEventListener('click', onOk);
+        btnCancel.addEventListener('click', onCancel);
+      });
+    }
+
+    /* ==========================================================================
+       CORE EOT CALCULATIONS
+       ========================================================================== */
+    function months() {
+      const s = S.start || S.end;
+      const e = S.end || S.start;
+      if (!s || !e) return [];
+      const [a0, b0] = s.split('-').map(Number);
+      const [c, d] = e.split('-').map(Number);
+      if (!a0 || !b0 || !c || !d) return [];
+      let a = a0, b = b0, r = [];
+      while ((a < c || (a === c && b <= d)) && r.length < 120) {
+        r.push(a + '-' + String(b).padStart(2, '0'));
+        if (++b > 12) { b = 1; a++; }
+      }
+      if (!r.length) r.push(s);
+      return r;
+    }
+
+    const dim = k => {
+      const [y, m] = k.split('-').map(Number);
+      return new Date(y, m, 0).getDate();
+    };
+
+    const isWeekend = (k, d) => {
+      const [y, m] = k.split('-').map(Number);
+      const day = new Date(y, m - 1, d).getDay();
+      return day === 0 || day === 6;
+    };
+
+    const mname = k => {
+      const [y, m] = k.split('-').map(Number);
+      return new Date(y, m - 1, 1).toLocaleString('en', { month: 'long' }) + ' ' + y;
+    };
+
+    const has = (k, e, d) => ((S.m[k] || {})[e] || []).includes(d);
+
+    function set(k, e, d, v) {
+      const o = S.m[k] = S.m[k] || {};
+      const a = o[e] = o[e] || [];
+      const i = a.indexOf(d);
+      if (v && i < 0) a.push(d);
+      if (!v && i >= 0) a.splice(i, 1);
+    }
+
+    const inc = () => S.ev.filter(e => e.inc);
+    const cnt = (k, d) => inc().reduce((s, e) => s + (has(k, e.id, d) ? 1 : 0), 0);
+    const evM = (k, e) => ((S.m[k] || {})[e] || []).filter(d => d <= dim(k)).length;
+
+    const ovM = k => {
+      if (!S.ded) return 0;
+      let s = 0;
+      for (let d = 1; d <= dim(k); d++) {
+        const c = cnt(k, d);
+        if (c > 1) s += c - 1;
+      }
+      return s;
+    };
+
+    const grossM = k => inc().reduce((s, e) => s + evM(k, e.id), 0);
+    const evT = e => months().reduce((s, k) => s + evM(k, e), 0);
+
+    function tot() {
+      const ms = months();
+      const g = ms.reduce((s, k) => s + grossM(k), 0);
+      const o = ms.reduce((s, k) => s + ovM(k), 0);
+      return { g, o, n: g - o };
+    }
+
+    const rev = () => S.orig ? new Date(Date.parse(S.orig + 'T00:00:00Z') + tot().n * 864e5).toISOString().slice(0, 10) : '';
+
+    const keyDates = () => {
+      const r = [];
+      if (S.agr) r.push(['Agreement Date', fdate(S.agr)]);
+      if (S.orig) r.push(['Completion Date', fdate(S.orig)]);
+      return r;
+    };
+
+    /* ==========================================================================
+       UI RENDERING
+       ========================================================================== */
+    const AL = ['left', 'center', 'right'];
+    const SZ = [9, 10, 11, 12, 14, 16, 18];
+
+    const renderLines = l => S[l].map((x, i) => `
+      <div class="flex flex-wrap items-center gap-2 p-2 rounded-lg bg-slate-50 border border-slate-200/80">
+        <input class="flex-1 min-w-[200px] px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none" data-p="${l}.${i}.t" value="${esc(x.t)}" placeholder="Enter line text…">
+        <select title="Font Size" class="px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg" data-p="${l}.${i}.sz">
+          ${SZ.map(z => `<option value="${z}"${z == x.sz ? ' selected' : ''}>${z} pt</option>`).join('')}
+        </select>
+        <select title="Text Alignment" class="px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg capitalize" data-p="${l}.${i}.al">
+          ${AL.map(z => `<option value="${z}"${z == x.al ? ' selected' : ''}>${z}</option>`).join('')}
+        </select>
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg cursor-pointer select-none">
+          <input type="checkbox" class="rounded text-indigo-600" data-p="${l}.${i}.b"${x.b ? ' checked' : ''}> Bold
+        </label>
+        <div class="flex items-center gap-1">
+          <button data-x="mvLine" data-l="${l}" data-i="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} title="Move up" class="p-1.5 text-slate-500 hover:text-slate-800 disabled:opacity-30 rounded-md hover:bg-slate-200/70">▲</button>
+          <button data-x="mvLine" data-l="${l}" data-i="${i}" data-dir="1" ${i === S[l].length - 1 ? 'disabled' : ''} title="Move down" class="p-1.5 text-slate-500 hover:text-slate-800 disabled:opacity-30 rounded-md hover:bg-slate-200/70">▼</button>
+          <button data-x="del" data-l="${l}" data-i="${i}" title="Remove line" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-md transition">✕</button>
+        </div>
+      </div>
+    `).join('') || `<p class="text-xs text-slate-400 italic py-2">No lines configured. Click "+ Add" above to insert one.</p>`;
+
+    function setup() {
+      $('#hd').innerHTML = renderLines('heads');
+      $('#ft').innerHTML = renderLines('foots');
+
+      $('#sg').innerHTML = S.sigs.map((s, i) => `
+        <div class="flex flex-wrap items-center gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
+          <span class="text-xs font-bold text-slate-400 w-5 text-center">#${i + 1}</span>
+          <input class="w-40 px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-lg" data-p="sigs.${i}.r" value="${esc(s.r)}" placeholder="Role (e.g. Prepared by)">
+          <input class="flex-1 min-w-[160px] px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-lg" data-p="sigs.${i}.n" value="${esc(s.n)}" placeholder="Full Name">
+          <input class="flex-1 min-w-[160px] px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-lg" data-p="sigs.${i}.d" value="${esc(s.d)}" placeholder="Designation / Title">
+          <button data-x="delSig" data-i="${i}" title="Delete signature block" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-md transition">✕</button>
+        </div>
+      `).join('') || `<p class="text-xs text-slate-400 italic py-2">No signature blocks added. Click "+ Add Signature Block" above if needed.</p>`;
+
+      document.querySelector('[data-p=start]').value = S.start || '';
+      document.querySelector('[data-p=end]').value = S.end || '';
+      document.querySelector('[data-p=orig]').value = S.orig || '';
+      document.querySelector('[data-p=agr]').value = S.agr || '';
+      $('#ded').checked = !!S.ded;
+
+      const kd = keyDates();
+      $('#kdp').innerHTML = kd.length
+        ? `<span class="font-semibold text-slate-800">Export Preview:</span> ` + kd.map(([l, v]) => `<span class="font-semibold text-indigo-700">${l}:</span> ${esc(v)}`).join(' &nbsp;•&nbsp; ')
+        : 'No key dates entered yet. Select dates above to include them in the document header.';
+    }
+
+    const okurl = u => /^https?:\/\//i.test(u);
+
+    function evs() {
+      $('#badgeCauses').textContent = S.ev.length;
+      if (!S.ev.length) {
+        $('#evs').innerHTML = `
+          <div class="bg-white rounded-xl border border-dashed border-slate-300 p-10 text-center">
+            <div class="w-11 h-11 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-3">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            </div>
+            <p class="text-sm font-semibold text-slate-800">No Delay Causes Added Yet</p>
+            <p class="text-xs text-slate-500 mt-1 mb-4 max-w-md mx-auto">Your causes and proof URLs list starts completely clean. Add your first delay cause or event to begin building your EOT claim.</p>
+            <button data-x="ae" class="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 rounded-lg shadow-xs transition">+ Add First Cause / Event</button>
+          </div>`;
+        return;
+      }
+
+      $('#evs').innerHTML = S.ev.map((e, i) => {
+        const totalDays = evT(e.id);
+        return `
+        <div class="bg-white rounded-xl border ${e.inc ? 'border-slate-200' : 'border-slate-200/70 bg-slate-50/60'} shadow-xs overflow-hidden transition">
+          <!-- Card Top Header -->
+          <div class="p-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100">
+            <div class="flex flex-wrap items-center gap-2.5 flex-1 min-w-[260px]">
+              <input type="color" data-p="ev.${i}.c" data-r="c" value="${e.c}" title="Choose highlight color" class="w-8 h-8 rounded-lg border border-slate-300 cursor-pointer p-0.5 bg-white shrink-0">
+              <input class="flex-1 min-w-[200px] px-3 py-1.5 text-sm font-semibold text-slate-900 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none" data-p="ev.${i}.n" data-r="c" value="${esc(e.n)}" placeholder="Enter cause / delay event name…">
+              <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-mono font-semibold ${e.inc ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-slate-200/70 text-slate-600'}">
+                ${totalDays} day${totalDays === 1 ? '' : 's'}
+              </span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer select-none transition ${e.inc ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-slate-100 border-slate-200 text-slate-600'}">
+                <input type="checkbox" data-p="ev.${i}.inc" data-r="c"${e.inc ? ' checked' : ''} class="rounded text-emerald-600">
+                ${e.inc ? 'Claimed in EOT' : 'Excluded (Record Only)'}
+              </label>
+
+              <div class="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+                <button data-x="mvEv" data-i="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} title="Move cause up" class="px-2 py-1 text-xs text-slate-600 hover:bg-white rounded disabled:opacity-30">▲</button>
+                <button data-x="mvEv" data-i="${i}" data-dir="1" ${i === S.ev.length - 1 ? 'disabled' : ''} title="Move cause down" class="px-2 py-1 text-xs text-slate-600 hover:bg-white rounded disabled:opacity-30">▼</button>
+                <button data-x="dupEv" data-i="${i}" title="Duplicate cause" class="px-2 py-1 text-xs text-slate-600 hover:bg-white rounded">Duplicate</button>
+                <button data-x="clrEvDays" data-i="${i}" title="Clear all marked days for this cause" class="px-2 py-1 text-xs text-amber-700 hover:bg-amber-50 rounded">Clear Days</button>
+                <button data-x="dev" data-i="${i}" title="Delete cause" class="px-2 py-1 text-xs text-rose-600 hover:bg-rose-50 rounded">Delete</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Clause & Proof URLs -->
+          <div class="p-4 space-y-3 bg-slate-50/40">
+            <div>
+              <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Contract Clause / Remarks</label>
+              <input class="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none" data-p="ev.${i}.k" value="${esc(e.k || '')}" placeholder="Optional contract clause reference or short description…">
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Supporting Evidence / Proof Links (${e.p.length})</span>
+                <button data-x="ap" data-i="${i}" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800">+ Add Proof URL</button>
+              </div>
+              <div class="space-y-2">
+                ${e.p.length ? e.p.map((p, j) => `
+                  <div class="flex flex-wrap items-center gap-2">
+                    <input class="w-56 sm:w-64 px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg" data-p="ev.${i}.p.${j}.t" value="${esc(p.t)}" placeholder="Document title / source">
+                    <input class="flex-1 min-w-[200px] px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg font-mono" data-u="1" data-p="ev.${i}.p.${j}.u" value="${esc(p.u)}" placeholder="https://…">
+                    ${okurl(p.u) ? `<a href="${esc(p.u)}" target="_blank" rel="noopener" class="px-2.5 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg">Open ↗</a>` : ''}
+                    <button data-x="dp" data-i="${i}" data-j="${j}" title="Remove link" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg">✕</button>
+                  </div>
+                `).join('') : `<p class="text-xs text-slate-400 italic">No proof URLs attached. Click "+ Add Proof URL" to link evidence.</p>`}
+              </div>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function mh(k) {
+      const n = dim(k), E = S.ev, X = '<td class="cal-invalid"></td>';
+      let h = `
+        <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <h3 class="text-sm font-bold text-slate-900">${mname(k)}</h3>
+            <span class="text-xs font-mono px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600">Net: <b>${grossM(k) - ovM(k)}d</b></span>
+          </div>
+          <button data-x="clrMonth" data-k="${k}" class="text-xs font-medium text-slate-600 hover:text-rose-600 px-2.5 py-1 rounded-md hover:bg-rose-50 transition">
+            Clear ${mname(k)}
+          </button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="cal-table">
+            <thead>
+              <tr class="bg-slate-50 text-slate-600 font-semibold">
+                <th class="text-left min-w-[240px] px-3">Cause \\ Date</th>`;
+
+      for (let d = 1; d <= 31; d++) {
+        const inv = d > n;
+        const wk = !inv && isWeekend(k, d);
+        h += `<th class="${inv ? 'cal-invalid text-slate-300' : wk ? 'bg-slate-100/90 text-slate-500' : ''}">${d}</th>`;
+      }
+      h += `<th class="bg-slate-100 text-slate-800 min-w-[56px]">Total</th></tr></thead><tbody>`;
+
+      E.forEach(e => {
+        const label = e.n.trim() || '(Untitled Cause)';
+        h += `<tr>
+          <td class="text-left px-3 whitespace-nowrap ${e.inc ? 'text-slate-800 font-medium' : 'text-slate-400 italic'}">
+            <span class="inline-block w-2.5 h-2.5 rounded-xs mr-2 align-middle" style="background:${e.c}"></span>${esc(label)}
+          </td>`;
+        for (let d = 1; d <= 31; d++) {
+          if (d > n) {
+            h += X;
+          } else {
+            const on = has(k, e.id, d);
+            const wk = isWeekend(k, d);
+            h += `<td class="cal-cell${on ? ' on' : ''}${wk ? ' cal-wknd' : ''}" data-e="${e.id}" data-d="${d}" style="--ec:${e.c}" title="${esc(label)} — ${d} ${mname(k)}"></td>`;
+          }
+        }
+        h += `<td class="font-mono font-bold bg-slate-50 text-slate-800">${evM(k, e.id)}</td></tr>`;
+      });
+
+      /* Gross Claimed Row */
+      h += `<tr class="sum-row bg-slate-50 font-semibold text-slate-700"><td class="text-left px-3">Total (claimed causes)</td>`;
+      for (let d = 1; d <= 31; d++) {
+        if (d > n) {
+          h += X;
+        } else {
+          const c = cnt(k, d);
+          h += `<td class="font-mono ${c > 1 ? 'ov-badge' : ''}">${c || ''}</td>`;
+        }
+      }
+      h += `<td class="font-mono font-bold bg-slate-100 text-slate-900">${grossM(k)}</td></tr>`;
+
+      /* Overlapped Deduction Row */
+      if (S.ded) {
+        h += `<tr class="sum-row bg-slate-50 text-amber-800"><td class="text-left px-3">Less: overlapped days</td>`;
+        for (let d = 1; d <= 31; d++) {
+          if (d > n) {
+            h += X;
+          } else {
+            const c = cnt(k, d);
+            h += `<td class="font-mono">${c > 1 ? c - 1 : ''}</td>`;
+          }
+        }
+        h += `<td class="font-mono font-bold bg-slate-100 text-amber-800">${ovM(k)}</td></tr>`;
+      }
+
+      /* Net Row */
+      h += `<tr class="sum-row bg-indigo-50/60 font-bold text-indigo-950">
+        <td class="text-left px-3">Net days lost</td>
+        <td colspan="31" class="bg-slate-50/40"></td>
+        <td class="font-mono font-bold bg-indigo-100/80 text-indigo-900">${grossM(k) - ovM(k)}</td>
+      </tr></tbody></table></div>`;
+      return h;
+    }
+
+    const cal = () => {
+      const ms = months();
+      if (!ms.length) {
+        $('#cal').innerHTML = `
+          <div class="bg-white rounded-xl border border-dashed border-slate-300 p-10 text-center">
+            <div class="w-11 h-11 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-3">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+            </div>
+            <p class="text-sm font-semibold text-slate-800">No Calendar Months Active</p>
+            <p class="text-xs text-slate-500 mt-1 mb-4 max-w-md mx-auto">The calendar is blank by default. Add a month below, set a From/To period in Project Settings, or use Quick Mark above to automatically generate months for your date range.</p>
+            <div class="flex flex-wrap items-center justify-center gap-2.5">
+              <button data-x="addCurMonth" class="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 rounded-lg shadow-xs transition">+ Add Current Month</button>
+              ${!S.ev.length ? `<button data-x="ae" class="px-4 py-2 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition">+ Add Cause First</button>` : ''}
+            </div>
+          </div>`;
+        return;
+      }
+
+      if (!S.ev.length) {
+        $('#cal').innerHTML = `
+          <div class="bg-amber-50/70 rounded-xl border border-amber-200 p-4 mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="text-xs text-amber-900">
+              <strong class="font-semibold">No causes defined yet:</strong> Add at least one delay cause so you can mark days on the calendar grids below.
+            </div>
+            <button data-x="ae" class="px-3 py-1.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 rounded-lg transition">+ Add Cause</button>
+          </div>` + ms.map(k => `<div class="mo bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden" data-k="${k}">${mh(k)}</div>`).join('');
+        return;
+      }
+
+      $('#cal').innerHTML = ms.map(k => `<div class="mo bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden" data-k="${k}">${mh(k)}</div>`).join('');
+    };
+
+    function sum() {
+      const t = tot();
+      let h = `
+        <table class="w-full text-sm border-collapse border border-slate-200">
+          <thead>
+            <tr class="bg-slate-100 text-slate-700 text-xs uppercase tracking-wider">
+              <th class="border border-slate-200 px-4 py-2.5 text-left">Delay Cause / Event</th>
+              <th class="border border-slate-200 px-4 py-2.5 text-left">Contract Clause / Remarks</th>
+              <th class="border border-slate-200 px-4 py-2.5 text-center w-28">Days Lost</th>
+              <th class="border border-slate-200 px-4 py-2.5 text-center w-32">Claim Status</th>
+            </tr>
+          </thead>
+          <tbody>`;
+
+      if (!S.ev.length) {
+        h += `<tr><td colspan="4" class="border border-slate-200 px-4 py-6 text-center text-xs text-slate-400 italic">No delay causes added yet.</td></tr>`;
+      } else {
+        S.ev.forEach(e => {
+          const label = e.n.trim() || '(Untitled Cause)';
+          h += `
+            <tr class="hover:bg-slate-50/70">
+              <td class="border border-slate-200 px-4 py-2.5 font-medium text-slate-900">
+                <span class="inline-block w-3 h-3 rounded-xs mr-2.5 align-middle" style="background:${e.c}"></span>${esc(label)}
+              </td>
+              <td class="border border-slate-200 px-4 py-2.5 text-xs text-slate-500">${esc(e.k || '—')}</td>
+              <td class="border border-slate-200 px-4 py-2.5 text-center font-mono font-semibold">${evT(e.id)}</td>
+              <td class="border border-slate-200 px-4 py-2.5 text-center">
+                <span class="inline-flex px-2 py-0.5 rounded-full text-xs font-semibold ${e.inc ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500'}">
+                  ${e.inc ? 'Claimed' : 'Excluded'}
+                </span>
+              </td>
+            </tr>`;
+        });
+      }
+
+      h += `
+        <tr class="bg-slate-50 font-semibold text-slate-800">
+          <td colspan="2" class="border border-slate-200 px-4 py-2.5">Total Gross Days Lost (Claimed Causes)</td>
+          <td class="border border-slate-200 px-4 py-2.5 text-center font-mono">${t.g}</td>
+          <td class="border border-slate-200"></td>
+        </tr>`;
+
+      if (S.ded) {
+        h += `
+        <tr class="bg-amber-50/50 font-semibold text-amber-900">
+          <td colspan="2" class="border border-slate-200 px-4 py-2.5">Less: Overlapped / Concurrent Days Deducted</td>
+          <td class="border border-slate-200 px-4 py-2.5 text-center font-mono">${t.o ? '-' + t.o : 0}</td>
+          <td class="border border-slate-200"></td>
+        </tr>`;
+      }
+
+      h += `
+        <tr class="bg-indigo-50 font-bold text-indigo-950 text-base">
+          <td colspan="2" class="border border-slate-200 px-4 py-3">Net Extension of Time (EOT) Entitlement</td>
+          <td class="border border-slate-200 px-4 py-3 text-center font-mono text-indigo-700">${t.n}</td>
+          <td class="border border-slate-200"></td>
+        </tr>
+      </tbody></table>`;
+
+      if (S.agr || S.orig) {
+        h += `<div class="mt-4 p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap gap-6 text-sm">`;
+        if (S.agr) h += `<div><span class="text-slate-500">Agreement Date:</span> <strong class="text-slate-900">${fdate(S.agr)}</strong></div>`;
+        if (S.orig) h += `<div><span class="text-slate-500">Original Completion:</span> <strong class="text-slate-900">${fdate(S.orig)}</strong></div>`;
+        if (S.orig) h += `<div><span class="text-emerald-700 font-medium">Revised Completion Date:</span> <strong class="text-emerald-900 bg-emerald-100/80 px-2.5 py-0.5 rounded-md">${fdate(rev())}</strong></div>`;
+        h += `</div>`;
+      }
+
+      $('#sm').innerHTML = h;
+
+      /* Update KPI Ribbon */
+      $('#kpiGross').textContent = t.g;
+      $('#kpiOv').textContent = t.o ? `-${t.o}` : '0';
+      $('#kpiNet').textContent = t.n;
+      $('#kpiRev').textContent = S.orig ? fdate(rev()) : 'Set completion date';
+    }
+
+    const rsel = () => {
+      const v = $('#re').value;
+      if (!S.ev.length) {
+        $('#re').innerHTML = `<option value="">— Add a cause first —</option>`;
+        return;
+      }
+      $('#re').innerHTML = S.ev.map(e => `<option value="${e.id}"${e.id == v ? ' selected' : ''}>${esc(e.n.trim() || '(Untitled Cause)')}</option>`).join('');
+    };
+
+    function all(w) {
+      if (w === 'a') {
+        setup();
+        evs();
+      }
+      cal();
+      sum();
+      rsel();
+    }
+
+    const tab = t => {
+      document.querySelectorAll('.tab-sec').forEach(s => s.classList.toggle('hidden', s.id !== 't_' + t));
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        const active = b.dataset.t === t;
+        b.classList.toggle('border-indigo-600', active);
+        b.classList.toggle('text-indigo-600', active);
+        b.classList.toggle('border-transparent', !active);
+        b.classList.toggle('text-slate-600', !active);
+      });
+    };
+
+    /* ==========================================================================
+       EVENT HANDLERS (ADD, EDIT, CLEAR, REORDER, RESET)
+       ========================================================================== */
+    function setp(p, v) {
+      const a = p.split('.');
+      let o = S;
+      for (let i = 0; i < a.length - 1; i++) o = o[a[i]];
+      o[a[a.length - 1]] = v;
+    }
+
+    document.addEventListener('input', e => {
+      const t = e.target, p = t.dataset.p;
+      if (!p) return;
+      let v = t.type === 'checkbox' ? +t.checked : t.value;
+      if (/\.sz$/.test(p)) v = +v;
+      setp(p, v);
+      save();
+      if (p === 'agr' || p === 'orig') setup();
+    });
+
+    document.addEventListener('change', e => {
+      const t = e.target;
+      if (t.dataset.u && t.value && !okurl(t.value)) {
+        t.value = 'https://' + t.value.trim();
+        setp(t.dataset.p, t.value);
+        save();
+      }
+      if (t.dataset.u) evs();
+      if (t.dataset.r) {
+        all('c');
+        evs();
+      }
+    });
+
+    document.addEventListener('click', async e => {
+      const tb = e.target.closest('[data-t]');
+      if (tb) return tab(tb.dataset.t);
+
+      const b = e.target.closest('[data-x]');
+      if (!b) return;
+
+      const x = b.dataset.x;
+      const i = +b.dataset.i;
+      const j = +b.dataset.j;
+      const l = b.dataset.l;
+      const k = b.dataset.k;
+      const dir = +b.dataset.dir;
+
+      if (x === 'add') {
+        S[l].push({ t: '', sz: 10, b: 0, al: 'left' });
+        setup();
+        toast('Added new line', 'success');
+      } else if (x === 'tplHeads') {
+        S.heads.push(
+          { t: 'Project Name / Contract No.', sz: 14, b: 1, al: 'center' },
+          { t: 'Summary of Days Lost – Extension of Time (EOT) Analysis', sz: 12, b: 1, al: 'center' }
+        );
+        setup();
+        toast('Standard heading lines inserted', 'success');
+      } else if (x === 'addCurMonth') {
+        const cur = curMonthStr();
+        if (!S.start && !S.end) {
+          S.start = cur;
+          S.end = cur;
+        } else if (!S.start) {
+          S.start = S.end;
+        } else if (!S.end) {
+          S.end = S.start;
+        }
+        all('a');
+        toast(`Added ${mname(S.start)}`, 'success');
+      } else if (x === 'addNextMonth') {
+        const cur = curMonthStr();
+        if (!S.start && !S.end) {
+          S.start = cur;
+          S.end = cur;
+        } else {
+          const baseEnd = S.end || S.start;
+          if (!S.start) S.start = baseEnd;
+          S.end = nextMonthStr(baseEnd);
+        }
+        all('a');
+        toast(`Added ${mname(S.end)}`, 'success');
+      } else if (x === 'clrPeriod') {
+        S.start = '';
+        S.end = '';
+        all('a');
+        toast('Calendar month range cleared');
+      } else if (x === 'del') {
+        S[l].splice(i, 1);
+        setup();
+        toast('Removed line');
+      } else if (x === 'mvLine') {
+        const ni = i + dir;
+        if (ni >= 0 && ni < S[l].length) {
+          [S[l][i], S[l][ni]] = [S[l][ni], S[l][i]];
+          setup();
+        }
+      } else if (x === 'addSig') {
+        S.sigs.push({ r: 'Reviewed by', n: '', d: '' });
+        setup();
+        toast('Added signature block', 'success');
+      } else if (x === 'delSig') {
+        S.sigs.splice(i, 1);
+        setup();
+        toast('Removed signature block');
+      } else if (x === 'ae') {
+        S.ev.push(newEv());
+        all('a');
+        tab('e');
+        toast('New cause added', 'success');
+      } else if (x === 'mvEv') {
+        const ni = i + dir;
+        if (ni >= 0 && ni < S.ev.length) {
+          [S.ev[i], S.ev[ni]] = [S.ev[ni], S.ev[i]];
+          all('a');
+        }
+      } else if (x === 'dupEv') {
+        const orig = S.ev[i];
+        const copy = {
+          id: uid(),
+          n: (orig.n.trim() || 'Cause') + ' (Copy)',
+          inc: orig.inc,
+          c: PAL[(S.ev.length) % PAL.length],
+          k: orig.k,
+          p: orig.p.map(item => ({ ...item }))
+        };
+        S.ev.splice(i + 1, 0, copy);
+        all('a');
+        toast('Cause duplicated', 'success');
+      } else if (x === 'clrEvDays') {
+        const evObj = S.ev[i];
+        const label = evObj.n.trim() || 'this cause';
+        const ok = await askConfirm({
+          title: 'Clear Cause Days?',
+          body: `Remove all marked calendar days for "${label}"? The cause itself and its proof URLs will remain.`,
+          confirmText: 'Clear Days',
+          danger: true
+        });
+        if (!ok) return;
+        Object.values(S.m).forEach(o => delete o[evObj.id]);
+        all('a');
+        toast(`Cleared all days for "${label}"`, 'warn');
+      } else if (x === 'dev') {
+        const evObj = S.ev[i];
+        const label = evObj.n.trim() || 'this cause';
+        const ok = await askConfirm({
+          title: 'Delete Delay Cause?',
+          body: `Permanently delete "${label}" and all its marked calendar days?`,
+          confirmText: 'Delete Cause',
+          danger: true
+        });
+        if (!ok) return;
+        S.ev.splice(i, 1);
+        Object.values(S.m).forEach(o => delete o[evObj.id]);
+        all('a');
+        toast('Cause deleted', 'danger');
+      } else if (x === 'ap') {
+        S.ev[i].p.push({ t: '', u: '' });
+        evs();
+      } else if (x === 'dp') {
+        S.ev[i].p.splice(j, 1);
+        evs();
+      } else if (x === 'mark') {
+        mark(1);
+      } else if (x === 'clr') {
+        mark(0);
+      } else if (x === 'clrMonth') {
+        const ok = await askConfirm({
+          title: `Clear ${mname(k)}?`,
+          body: `Remove all marked delay days across all causes in ${mname(k)}?`,
+          confirmText: 'Clear Month',
+          danger: true
+        });
+        if (!ok) return;
+        delete S.m[k];
+        all('a');
+        toast(`Cleared ${mname(k)}`, 'warn');
+      } else if (x === 'clrAllCal') {
+        const ok = await askConfirm({
+          title: 'Clear Entire Calendar?',
+          body: 'This will remove all marked days across every month and cause, while preserving your project settings and causes.',
+          confirmText: 'Clear All Days',
+          danger: true
+        });
+        if (!ok) return;
+        S.m = {};
+        all('a');
+        toast('All calendar days cleared', 'warn');
+      } else if (x === 'reset') {
+        const ok = await askConfirm({
+          title: 'Reset All Project Data?',
+          body: 'This will erase all saved headings, dates, causes, proof URLs, and marked calendar days from browser storage and restore a blank template. This cannot be undone.',
+          confirmText: 'Reset Everything',
+          danger: true
+        });
+        if (!ok) return;
+        localStorage.removeItem(STORAGE_KEY);
+        S = def();
+        all('a');
+        save();
+        toast('All data cleared and reset to blank state', 'danger');
+        return;
+      } else if (x === 'open') {
+        $('#fi').click();
+      } else if (x === 'save') {
+        dl(new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' }), fn('json'));
+        toast('JSON backup downloaded', 'success');
+      } else if (x === 'xl') {
+        xl();
+      } else if (x === 'pdf') {
+        pdf();
+      }
+
+      save();
+    });
+
+    /* JSON Import */
+    $('#fi').addEventListener('change', e => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const j = JSON.parse(r.result);
+          if (!j.ev) throw new Error('Invalid structure');
+          S = Object.assign(def(), j);
+          all('a');
+          save();
+          toast('Project loaded from JSON', 'success');
+        } catch {
+          toast('Invalid EOT JSON file format', 'danger');
+        }
+      };
+      r.readAsText(f);
+      e.target.value = '';
+    });
+
+    /* Drag-to-Mark Calendar Cells (Mouse & Touch Friendly) */
+    let dr = null;
+    function ap(t) {
+      const mo = t.closest('.mo');
+      if (!mo) return;
+      const k = mo.dataset.k;
+      if (has(k, t.dataset.e, +t.dataset.d) === dr.v) return;
+      set(k, t.dataset.e, +t.dataset.d, dr.v);
+      save();
+      mo.innerHTML = mh(k);
+      sum();
+      evs();
+    }
+
+    $('#cal').addEventListener('mousedown', e => {
+      const t = e.target.closest('.cal-cell');
+      if (!t) return;
+      e.preventDefault();
+      dr = { v: !t.classList.contains('on') };
+      ap(t);
+    });
+
+    $('#cal').addEventListener('mouseover', e => {
+      if (!dr) return;
+      const t = e.target.closest('.cal-cell');
+      if (t) ap(t);
+    });
+
+    addEventListener('mouseup', () => dr = null);
+
+    /* Quick Mark / Clear Date Range */
+    function mark(v) {
+      if (!S.ev.length) {
+        return toast('Please add a delay cause first before marking dates.', 'warn');
+      }
+      const e = $('#re').value;
+      const a = $('#rf').value;
+      const b = $('#rt').value;
+      if (!e || !a || !b) {
+        return toast('Please choose a cause, a From date, and a To date.', 'warn');
+      }
+      let d = new Date(a + 'T00:00:00');
+      let z = new Date(b + 'T00:00:00');
+      if (d > z) [d, z] = [z, d];
+
+      let count = 0;
+      for (; d <= z; d.setDate(d.getDate() + 1)) {
+        const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+        if (!S.start || k < S.start) S.start = k;
+        if (!S.end || k > S.end) S.end = k;
+        set(k, e, d.getDate(), v);
+        count++;
+      }
+      save();
+      setup();
+      cal();
+      sum();
+      evs();
+      toast(`${v ? 'Marked' : 'Cleared'} ${count} day(s)`, v ? 'success' : 'info');
+    }
+
+    /* ==========================================================================
+       EXPORT HELPERS (EXCELJS & JSPDF)
+       ========================================================================== */
+    const dl = (blob, name) => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    };
+
+    const fn = ext => ((((S.heads.find(h => h.t) || {}).t || 'EOT_Analysis')
+      .replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_').slice(0, 60)) || 'EOT') + '.' + ext;
+
+    /* Excel (.xlsx) Export with Live Formulas & EOT Proof Sheet */
+    async function xl() {
+      if (!window.ExcelJS) return toast('Excel library did not load (check internet connection).', 'danger');
+      toast('Generating Excel workbook…', 'info');
+
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('EOT Analysis', {
+        pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+      });
+      const L = 33, E = S.ev, I = inc(), ms = months();
+      const cl = n => ws.getColumn(n).letter;
+      const B = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+      const fl = h => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + h.replace('#', '').toUpperCase() } });
+
+      ws.getColumn(1).width = 44;
+      for (let c = 2; c < L; c++) ws.getColumn(c).width = 3.4;
+      ws.getColumn(L).width = 11;
+
+      const sty = (r, a, b, o) => { for (let c = a; c <= b; c++) Object.assign(ws.getCell(r, c), o); };
+      const bar = (r, txt, sz) => {
+        ws.mergeCells(r, 1, r, L);
+        Object.assign(ws.getCell(r, 1), { value: txt, font: { bold: true, size: sz || 11 }, fill: fl('D9E1F2') });
+      };
+
+      let r = 1;
+      S.heads.filter(h => h.t).forEach(h => {
+        ws.mergeCells(r, 1, r, L);
+        Object.assign(ws.getCell(r, 1), {
+          value: h.t,
+          font: { name: 'Arial', size: +h.sz, bold: !!h.b },
+          alignment: { horizontal: h.al, vertical: 'middle', wrapText: true }
+        });
+        r++;
+      });
+
+      const kd = keyDates();
+      if (kd.length) {
+        const mid = 17;
+        if (kd[1]) { ws.mergeCells(r, 1, r, mid - 1); ws.mergeCells(r, mid, r, L); }
+        else { ws.mergeCells(r, 1, r, L); }
+        const rich = it => ({ richText: [{ font: { name: 'Arial', size: 10, bold: true }, text: it[0] + ': ' }, { font: { name: 'Arial', size: 10 }, text: it[1] }] });
+        ws.getCell(r, 1).value = rich(kd[0]);
+        ws.getCell(r, 1).alignment = { horizontal: 'left', vertical: 'middle' };
+        if (kd[1]) {
+          ws.getCell(r, mid).value = rich(kd[1]);
+          ws.getCell(r, mid).alignment = { horizontal: 'right', vertical: 'middle' };
+        }
+        ws.getRow(r).height = 17;
+        r++;
+      }
+      r++;
+
+      const ref = {}, ovs = [];
+      ms.forEach(k => {
+        const n = dim(k);
+        bar(r++, mname(k));
+        ws.getCell(r, 1).value = 'Cause \\ Date';
+        for (let d = 1; d <= 31; d++) ws.getCell(r, 1 + d).value = d;
+        ws.getCell(r, L).value = 'Sub-total';
+        sty(r, 1, L, { font: { bold: true }, border: B, alignment: { horizontal: 'center' } });
+        ws.getCell(r, 1).alignment = { horizontal: 'left' };
+        r++;
+
+        const rw = {};
+        E.forEach(e => {
+          const eName = e.n.trim() || '(Untitled Cause)';
+          rw[e.id] = r;
+          Object.assign(ws.getCell(r, 1), {
+            value: eName,
+            font: { italic: !e.inc, color: { argb: e.inc ? 'FF000000' : 'FF808080' } },
+            border: B
+          });
+          for (let d = 1; d <= 31; d++) {
+            const x = ws.getCell(r, 1 + d);
+            x.border = B;
+            x.alignment = { horizontal: 'center' };
+            if (d > n) x.fill = fl('D9D9D9');
+            else if (has(k, e.id, d)) { x.value = 1; x.fill = fl(e.c); }
+          }
+          Object.assign(ws.getCell(r, L), {
+            value: { formula: `SUM(B${r}:AF${r})`, result: evM(k, e.id) },
+            font: { bold: true },
+            border: B,
+            alignment: { horizontal: 'center' }
+          });
+          (ref[e.id] = ref[e.id] || []).push(cl(L) + r);
+          r++;
+        });
+
+        const tr = r;
+        ws.getCell(r, 1).value = 'Total days lost (claimed causes)';
+        for (let d = 1; d <= n; d++) {
+          ws.getCell(r, 1 + d).value = I.length
+            ? { formula: 'SUM(' + I.map(e => cl(1 + d) + rw[e.id]).join(',') + ')', result: cnt(k, d) }
+            : 0;
+        }
+        ws.getCell(r, L).value = { formula: `SUM(B${r}:AF${r})`, result: grossM(k) };
+        const tot_ = () => {
+          sty(r, 1, L, { font: { bold: true }, border: B, alignment: { horizontal: 'center' }, fill: fl('F2F2F2') });
+          ws.getCell(r, 1).alignment = { horizontal: 'left' };
+        };
+        tot_();
+        r++;
+
+        let orow = 0;
+        if (S.ded) {
+          ws.getCell(r, 1).value = 'Less: overlapped days';
+          for (let d = 1; d <= n; d++) {
+            const c = cl(1 + d) + tr;
+            ws.getCell(r, 1 + d).value = { formula: `IF(${c}>1,${c}-1,0)`, result: Math.max(0, cnt(k, d) - 1) };
+          }
+          ws.getCell(r, L).value = { formula: `SUM(B${r}:AF${r})`, result: ovM(k) };
+          tot_();
+          ovs.push(cl(L) + r);
+          orow = r;
+          r++;
+        }
+        ws.getCell(r, 1).value = 'Net days lost in month';
+        ws.getCell(r, L).value = { formula: cl(L) + tr + (orow ? '-' + cl(L) + orow : ''), result: grossM(k) - ovM(k) };
+        tot_();
+        r += 2;
+      });
+
+      bar(r++, 'Summary of Days Lost', 12);
+      const row3 = (a, v, rem, b) => {
+        ws.mergeCells(r, 2, r, 6);
+        ws.mergeCells(r, 7, r, L);
+        ws.getCell(r, 1).value = a;
+        ws.getCell(r, 2).value = v;
+        ws.getCell(r, 7).value = rem || '';
+        sty(r, 1, L, { border: B, font: { bold: !!b } });
+        ws.getCell(r, 2).alignment = { horizontal: 'center' };
+        return r++;
+      };
+
+      const sr = {};
+      E.forEach(e => {
+        const eName = e.n.trim() || '(Untitled Cause)';
+        sr[e.id] = row3(
+          eName,
+          { formula: 'SUM(' + ((ref[e.id] || []).join(',') || '0') + ')', result: evT(e.id) },
+          (e.inc ? 'Claimed' : 'Not claimed (excluded)') + (e.k ? ' – ' + e.k : '')
+        );
+      });
+
+      const t = tot();
+      const gr = row3('Total days lost (claimed causes)', I.length ? { formula: 'SUM(' + I.map(e => 'B' + sr[e.id]).join(',') + ')', result: t.g } : 0, '', 1);
+      let orr = 0;
+      if (S.ded) orr = row3('Less: overlapped days', { formula: ovs.length ? '-SUM(' + ovs.join(',') + ')' : '0', result: -t.o }, '', 1);
+      const nr = row3('Net EOT days', { formula: 'B' + gr + (orr ? '+B' + orr : ''), result: t.n }, '', 1);
+
+      if (S.agr) {
+        const ad = row3('Agreement date', new Date(S.agr + 'T00:00:00Z'), '');
+        ws.getCell(ad, 2).numFmt = 'dd-mmm-yyyy';
+      }
+      if (S.orig) {
+        const od = row3('Completion date', new Date(S.orig + 'T00:00:00Z'), '');
+        ws.getCell(od, 2).numFmt = 'dd-mmm-yyyy';
+        const rv = row3('Revised completion date', { formula: `B${od}+B${nr}`, result: new Date(Date.parse(S.orig + 'T00:00:00Z') + t.n * 864e5) }, '', 1);
+        ws.getCell(rv, 2).numFmt = 'dd-mmm-yyyy';
+      }
+
+      r++;
+      S.foots.filter(f => f.t).forEach(f => {
+        ws.mergeCells(r, 1, r, L);
+        Object.assign(ws.getCell(r, 1), {
+          value: f.t,
+          font: { size: +f.sz, bold: !!f.b },
+          alignment: { horizontal: f.al, wrapText: true, vertical: 'top' }
+        });
+        r++;
+      });
+
+      const sg = S.sigs.filter(s => s.r || s.n || s.d).slice(0, 3);
+      if (sg.length) {
+        r += 3;
+        const sp = [[1, 1], [2, 16], [17, 33]];
+        sg.forEach((s, i) => {
+          const [a, b] = sp[i];
+          [[s.r, 1], [s.n, 0], [s.d, 0]].forEach(([v, bo], j) => {
+            if (b > a) ws.mergeCells(r + j, a, r + j, b);
+            Object.assign(ws.getCell(r + j, a), {
+              value: v,
+              font: { bold: !!bo },
+              alignment: { horizontal: 'center' },
+              border: j === 0 ? { top: { style: 'thin' } } : {}
+            });
+          });
+        });
+      }
+
+      ws.headerFooter.oddFooter = '&L' + (((S.heads.find(h => h.t) || {}).t) || '').replace(/&/g, '&&') + '&RPage &P of &N';
+
+      const ps = wb.addWorksheet('EOT Proof');
+      ps.columns = [{ header: 'Cause', width: 40 }, { header: 'Source / Title', width: 55 }, { header: 'URL', width: 100 }];
+      ps.getRow(1).font = { bold: true };
+      E.forEach(e => e.p.filter(p => p.u).forEach(p => {
+        const row = ps.addRow([e.n.trim() || '(Untitled Cause)', p.t || '', { text: p.u, hyperlink: p.u }]);
+        row.getCell(3).font = { color: { argb: 'FF0563C1' }, underline: true };
+      }));
+
+      dl(new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), fn('xlsx'));
+      toast('Excel workbook downloaded', 'success');
+    }
+
+    /* Landscape PDF Export with Clickable Proof Links */
+    function pdf() {
+      if (!window.jspdf) return toast('PDF library did not load (check internet connection).', 'danger');
+      toast('Generating PDF report…', 'info');
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      const W = 297, H = 210, M = 10, E = S.ev, ms = months();
+      const T = s => String(s ?? '').replace(/[^\x20-\x7E\xA0-\xFF\u2013\u2014\u2018\u2019\u201C\u201D]/g, '?');
+      const rgb = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
+
+      let y = M;
+      const need = h => { if (y + h > H - 14) { doc.addPage(); y = M; } };
+
+      const textLines = l => S[l].filter(h => h.t).forEach(h => {
+        const z = +h.sz;
+        doc.setFont('helvetica', h.b ? 'bold' : 'normal').setFontSize(z).setTextColor(0);
+        doc.splitTextToSize(T(h.t), W - 2 * M).forEach(s => {
+          need(z * 0.45);
+          doc.text(s, h.al === 'center' ? W / 2 : h.al === 'right' ? W - M : M, y + z * 0.3, { align: h.al });
+          y += z * 0.42;
+        });
+        y += 1;
+      });
+
+      textLines('heads');
+
+      const kd = keyDates();
+      if (kd.length) {
+        need(12);
+        y += 1;
+        kd.slice(0, 2).forEach((it, i) => {
+          const right = i === 1, x = right ? W - M : M;
+          doc.setFontSize(9.5).setTextColor(0).setFont('helvetica', 'bold');
+          const lab = it[0] + ': ', lw = doc.getTextWidth(lab);
+          doc.setFont('helvetica', 'normal');
+          const vw = doc.getTextWidth(it[1]);
+          const st = right ? x - (lw + vw) : x;
+          doc.setFont('helvetica', 'bold').text(lab, st, y + 4);
+          doc.setFont('helvetica', 'normal').text(it[1], st + lw, y + 4);
+        });
+        y += 6;
+      }
+      y += 3;
+
+      ms.forEach(k => {
+        const n = dim(k);
+        need((E.length + 4) * 4.4 + 8);
+        doc.setFont('helvetica', 'bold').setFontSize(9).setTextColor(0);
+        doc.text(mname(k), M, y + 3);
+        y += 4.5;
+
+        const day = f => Array.from({ length: 31 }, (_, i) => i + 1 > n ? '' : f(i + 1));
+        const body = E.map(e => [T(e.n.trim() || '(Untitled Cause)') + (e.inc ? '' : ' (not claimed)'), ...day(d => has(k, e.id, d) ? '1' : ''), evM(k, e.id)]);
+        body.push(['Total (claimed causes)', ...day(d => cnt(k, d) || ''), grossM(k)]);
+        if (S.ded) body.push(['Less: overlapped days', ...day(d => { const c = cnt(k, d); return c > 1 ? c - 1 : ''; }), ovM(k)]);
+        body.push(['Net days lost', ...day(() => ''), grossM(k) - ovM(k)]);
+
+        const cs = { 0: { halign: 'left', cellWidth: 52 }, 32: { cellWidth: 12, fontStyle: 'bold' } };
+        for (let i = 1; i <= 31; i++) cs[i] = { cellWidth: 6.8 };
+
+        doc.autoTable({
+          startY: y,
+          head: [['Cause \\ Date', ...Array.from({ length: 31 }, (_, i) => i + 1), 'Total']],
+          body,
+          theme: 'grid',
+          margin: { left: M, right: M },
+          styles: { fontSize: 6.5, cellPadding: 0.7, halign: 'center', lineWidth: 0.1, lineColor: [150, 150, 150], textColor: 20 },
+          headStyles: { fillColor: [217, 225, 242], textColor: 20 },
+          columnStyles: cs,
+          didParseCell: h => {
+            if (h.section !== 'body') return;
+            const ri = h.row.index, ci = h.column.index;
+            if (ri < E.length && ci >= 1 && ci <= 31) {
+              if (ci > n) h.cell.styles.fillColor = [217, 217, 217];
+              else if (has(k, E[ri].id, ci)) h.cell.styles.fillColor = rgb(E[ri].c);
+            } else if (ri >= E.length) {
+              h.cell.styles.fontStyle = 'bold';
+              h.cell.styles.fillColor = ci > n && ci <= 31 ? [217, 217, 217] : [242, 242, 242];
+            }
+          }
+        });
+        y = doc.lastAutoTable.finalY + 5;
+      });
+
+      need((E.length + 8) * 6 + 10);
+      doc.setFont('helvetica', 'bold').setFontSize(10).setTextColor(0);
+      doc.text('Summary of Days Lost', M, y + 3);
+      y += 5;
+
+      const t = tot();
+      const sb = E.map(e => [T(e.n.trim() || '(Untitled Cause)') + (e.k ? ' - ' + T(e.k) : ''), evT(e.id), e.inc ? 'Claimed' : 'Not claimed']);
+      sb.push(['Total (claimed causes)', t.g, '']);
+      if (S.ded) sb.push(['Less: overlapped days', t.o ? -t.o : 0, '']);
+      sb.push(['Net EOT days', t.n, '']);
+      if (S.agr) sb.push(['Agreement date', fdate(S.agr), '']);
+      if (S.orig) sb.push(['Completion date', fdate(S.orig), ''], ['Revised completion date', fdate(rev()), '']);
+
+      doc.autoTable({
+        startY: y,
+        head: [['Cause', 'Days', 'Status']],
+        body: sb,
+        theme: 'grid',
+        tableWidth: 190,
+        margin: { left: M },
+        styles: { fontSize: 8, cellPadding: 1.2, lineColor: [150, 150, 150], lineWidth: 0.1, textColor: 20 },
+        headStyles: { fillColor: [217, 225, 242], textColor: 20 },
+        columnStyles: { 1: { halign: 'center', cellWidth: 35 }, 2: { cellWidth: 35 } },
+        didParseCell: h => { if (h.section === 'body' && h.row.index >= E.length) h.cell.styles.fontStyle = 'bold'; }
+      });
+
+      y = doc.lastAutoTable.finalY + 6;
+      textLines('foots');
+
+      const sg = S.sigs.filter(s => s.r || s.n || s.d).slice(0, 3);
+      if (sg.length) {
+        need(34);
+        y += 18;
+        const w = (W - 2 * M) / 3;
+        sg.forEach((s, i) => {
+          const x = M + i * w + w / 2;
+          doc.setDrawColor(0).line(x - w / 2 + 10, y, x + w / 2 - 10, y);
+          doc.setFont('helvetica', 'bold').setFontSize(9).setTextColor(0).text(T(s.r), x, y + 4, { align: 'center' });
+          doc.setFont('helvetica', 'normal').text(T(s.n), x, y + 8.5, { align: 'center' });
+          doc.text(T(s.d), x, y + 13, { align: 'center' });
+        });
+      }
+
+      const P = E.flatMap(e => e.p.filter(p => p.u).map(p => [T(e.n.trim() || '(Untitled Cause)'), T(p.t), p.u]));
+      if (P.length) {
+        doc.addPage();
+        doc.setFont('helvetica', 'bold').setFontSize(10).setTextColor(0).text('EOT Proof / Evidence Register', M, M + 4);
+        doc.autoTable({
+          startY: M + 8,
+          head: [['Cause', 'Source / Title', 'URL']],
+          body: P,
+          theme: 'grid',
+          margin: { left: M, right: M },
+          styles: { fontSize: 7.5, cellPadding: 1.2, lineColor: [150, 150, 150], lineWidth: 0.1, overflow: 'linebreak', textColor: 20 },
+          headStyles: { fillColor: [217, 225, 242], textColor: 20 },
+          columnStyles: { 0: { cellWidth: 50 }, 1: { cellWidth: 65 }, 2: { cellWidth: 162 } },
+          didParseCell: h => { if (h.section === 'body' && h.column.index === 2) h.cell.styles.textColor = [5, 99, 193]; },
+          didDrawCell: h => { if (h.section === 'body' && h.column.index === 2) doc.link(h.cell.x, h.cell.y, h.cell.width, h.cell.height, { url: h.cell.raw }); }
+        });
+      }
+
+      const N = doc.getNumberOfPages();
+      for (let i = 1; i <= N; i++) {
+        doc.setPage(i);
+        doc.setFont('helvetica', 'normal').setFontSize(7).setTextColor(100);
+        doc.text(T((S.heads.find(h => h.t) || {}).t || ''), M, H - 5);
+        doc.text(`Page ${i} of ${N}`, W - M, H - 5, { align: 'right' });
+      }
+
+      doc.save(fn('pdf'));
+      toast('PDF report downloaded', 'success');
+    }
+
+    /* Initialize application */
+    all('a');
+  </script>
+</body>
+</html>
